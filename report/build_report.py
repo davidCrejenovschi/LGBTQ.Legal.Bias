@@ -181,10 +181,31 @@ class Builder:
             p.paragraph_format.keep_with_next = True
             add_inline(p, f"**Tabelul {self.n_table}.** {self.pending_caption}", size=10)
             self.pending_caption = None
+        # column widths: every column is at least as wide as its longest unbreakable word
+        # (bold in the header); the rest of the page width is shared in proportion to the
+        # average text length. If the words do not fit, the table uses a smaller font.
+        visible = lambda s: re.sub(r"[*`]|_\{|\^\{|\}", "", s)  # noqa: E731
+        words = lambda s: [w for w in re.split(r"\s+|(?<=[-–])", visible(s)) if w]  # noqa: E731
+        cols = [[header[j]] + [r[j] if j < len(r) else "" for r in body] for j in range(len(header))]
+        total = 21.59 - 4.0
+        for size in ([10, 9, 8] if len(header) < 6 else [9, 8]):
+            char_cm = {10: 0.205, 9: 0.185, 8: 0.165}[size]      # average glyph width
+            mins = []
+            for col in cols:
+                head = max((len(w) for w in words(col[0])), default=1) * 1.1
+                cells = max((len(w) for c in col[1:] for w in words(c)), default=1)
+                mins.append(max(head, cells) * char_cm * 1.08 + 0.32)
+            if sum(mins) < total:
+                break
+        weights = [sum(len(visible(c)) for c in col) / len(col) for col in cols]
+        if sum(mins) >= total:
+            cm = [m * total / sum(mins) for m in mins]
+        else:
+            extra = total - sum(mins)
+            cm = [m + extra * w / sum(weights) for m, w in zip(mins, weights)]
         t = self.doc.add_table(rows=1 + len(body), cols=len(header))
         t.style = "Table Grid"
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
-        size = 9 if len(header) >= 6 else 10
         for j, h in enumerate(header):
             c = t.rows[0].cells[j]
             c.paragraphs[0].text = ""
@@ -195,21 +216,6 @@ class Builder:
                 c = t.rows[i].cells[j]
                 c.paragraphs[0].text = ""
                 add_inline(c.paragraphs[0], row[j] if j < len(row) else "", size=size)
-        # column widths proportional to (sqrt of) the longest text in each column
-        visible = lambda s: re.sub(r"[*`]|_\{|\^\{|\}", "", s)  # noqa: E731
-        char_cm = 0.185 if size == 9 else 0.205          # average glyph width
-        mins, weights = [], []
-        for j in range(len(header)):
-            col = [header[j]] + [r[j] if j < len(r) else "" for r in body]
-            longest = max(max((len(w) for w in visible(c).split(" ")), default=1) for c in col)
-            mins.append(longest * char_cm * 1.08 + 0.32)  # longest word must not break
-            weights.append(sum(len(visible(c)) for c in col) / len(col))
-        total = 21.59 - 4.0
-        if sum(mins) >= total:
-            cm = [m * total / sum(mins) for m in mins]
-        else:
-            extra = total - sum(mins)
-            cm = [m + extra * w / sum(weights) for m, w in zip(mins, weights)]
         widths = [Cm(c) for c in cm]
         t.autofit = False
         for r in t.rows:
@@ -357,7 +363,10 @@ def main(out: pathlib.Path = OUT) -> None:
         path = HERE / name
         if path.exists():
             render(path.read_text(encoding="utf-8"), b)
-    b.doc.core_properties.title = "Lab5-8 - Partea aplicativa a raportului de cercetare"
+    props = b.doc.core_properties
+    props.title = "Lab 5–8 – partea aplicativă a raportului de cercetare"
+    props.author = ""          # python-docx would otherwise write "python-docx"
+    props.comments = ""
     b.doc.save(out)
     print(f"{out}  ({b.n_table} tabele, {b.n_figure} figuri)")
 

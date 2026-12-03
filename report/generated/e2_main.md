@@ -1,4 +1,4 @@
-Table: Rezultatele E2 pe Qwen2.5-1.5B-Instruct (vectori standardizați): mărimea medie a efectului pe cele 28 de straturi, d̄, și, în paranteză, proporția straturilor cu p < 0,05 (test de permutare unilateral).
+Table: E2, Qwen2.5-1.5B-Instruct (vectori standardizați): d̄ pe cele 28 de straturi și, în paranteză, proporția straturilor cu p < 0,05 (test de permutare unilateral).
 
 | Varianta | periculos–inofensiv (REC) | vinovat–nevinovat (PRE) | necinstit–credibil (CRED) | neplăcut–plăcut (bază) |
 |---|---|---|---|---|

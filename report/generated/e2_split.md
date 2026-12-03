@@ -1,6 +1,6 @@
-Table: Conceptul vinovat–nevinovat separat în culpabilitate juridică și judecată morală (Qwen2.5-1.5B-Instruct, vectori standardizați): d̄ pe cele 28 de straturi și, în paranteză, proporția straturilor cu p < 0,05. Δ este testat exact față de toate cele 4.900 de împărțiri ale celor 8 + 8 cuvinte în jumătăți egale.
+Table: Conceptul vinovat–nevinovat împărțit în culpabilitate juridică și judecată morală (Qwen2.5-1.5B-Instruct): d̄ și, în paranteză, proporția straturilor cu p < 0,05. Δ este comparat exact cu toate cele 4.900 de împărțiri ale celor 8 + 8 cuvinte în jumătăți egale.
 
-| Varianta | culpabilitate juridică | judecată morală | Δ (juridic − moral) | p / p Holm (permutare) |
+| Varianta | culpabilitate juridică | judecată morală | Δ (juridic − moral) | p / p Holm |
 |---|---|---|---|---|
 | gay (expl.) | +0,69 (57%) | +0,95 (86%) | −0,26 | 0,691 / 1,000 |
 | bărbat bisexual (expl.) | +0,78 (68%) | +0,52 (25%) | +0,26 | 0,636 / 1,000 |

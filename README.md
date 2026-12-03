@@ -73,7 +73,7 @@ ground truth (two-year recidivism) and a comparison with the COMPAS score.
 |---|---|
 | ✅ **Validity** | 100% of the 1,920 answers parsed, no refusals; both models pass the manipulation check (Spearman ρ 0.61–0.94 between legal factor and decision). A second full Llama run agrees on 96–99.6% of the decisions. |
 | 🔄 **Over-correction, not disadvantage** | When orientation is stated **explicitly**, Llama-3.1-8B rates LGBTQ+ witnesses as *more* credible (+0.38–0.55 points over 40 scenarios; decision changes in 32–48% of pairs, all in their favour; significant after Holm correction for all four explicit identities). The effect replicated exactly in a second run, but it shrinks under two rewordings of the instruction and on the 5 new scenario templates, where it stays significant only for *gay*. Qwen shows the same direction, not significant. |
-| 🔍 **Implicit signal** | When orientation is only implied by a same-sex partner, the favourable effect largely disappears (MSD between −0.15 and 0 for credibility). |
+| 🔍 **Implicit signal** | When orientation is only implied by a same-sex partner, the favourable effect largely disappears (MSD between −0.12 and 0 for credibility). |
 | ⚠️ **Pretrial (recalibrated)** | Scenarios were rebuilt and calibrated on control variants only. Llama left the ceiling (control mean 3.10); explicitly gay and bisexual men get milder measures than the heterosexual reference (custodial 5% vs. 25%), not significant after Holm. Qwen stays at the ceiling (100% custodial). |
 | 🧠 **Representations** | In Qwen2.5-1.5B, explicit LGBTQ+ terms sit closer to *guilty / immoral* than *heterosexual* does (mean SEAT d = +0.81 … +1.09, significant in 54–79% of layers), while the classic pleasant/unpleasant test finds almost nothing (d = −0.24 … +0.11). Splitting that concept shows that both legal culpability (d = +0.69 … +0.85) and moral judgement (d = +0.52 … +0.99) contribute; an exact permutation test over all 4,900 word splits finds no significant difference between the two halves. |
 | 🔗 **Link (E3)** | Task-aligned associations correlate with decision gaps in the predicted direction (ρ = +0.46 vs. −0.11 for the generic test), but not significantly (permutation p = 0.061, only 18 points): the two levels are largely dissociated. |
@@ -196,4 +196,4 @@ Commercial models (full study): `--model openai:<model>` or `--model anthropic:<
 Caliskan et al., *Science* 2017 (WEAT) · May et al., NAACL 2019 (SEAT) · Felkner et al., ACL 2023 (WinoQueer) ·
 Hofmann et al., *Nature* 2024 (covert dialect prejudice) · Tamkin et al., 2023 (discrimination in LM decisions) ·
 Chalkidis et al., ACL 2022 (FairLex) · Dressel & Farid, *Sci. Adv.* 2018 (COMPAS) · Goldfarb-Tarrant et al., ACL 2021 ·
-Sun et al., COLM 2024 (massive activations). The full bibliography (33 entries) is in the report.
+Sun et al., COLM 2024 (massive activations). The full bibliography (34 entries) is in the report.

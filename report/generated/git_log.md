@@ -2,6 +2,15 @@ Table: Istoricul commit-urilor (cel mai recent primul).
 
 | Commit | Data | Descriere | Modificări |
 |---|---|---|---|
+| `e6020db` | 2026-11-25 19:51 | Run new credibility templates and update the report | 32 fișiere, +695 / −130 linii |
+| `8cffec3` | 2026-11-25 19:34 | Generate expert review form and update the report | 11 fișiere, +256 / −9 linii |
+| `bdadadb` | 2026-11-25 19:31 | Add expert review form generator | 4 fișiere, +376 / −0 linii |
+| `d791e91` | 2026-11-25 19:29 | Add five credibility templates and an out-of-sample check | 6 fișiere, +391 / −2 linii |
+| `28a4745` | 2026-11-25 19:24 | Test credibility effect under reworded instructions | 12 fișiere, +567 / −8 linii |
+| `a1704e7` | 2026-11-25 19:05 | Test the legal-moral difference and correct section 2.6 | 8 fișiere, +32 / −16 linii |
+| `e8c5976` | 2026-11-25 19:04 | Add exact permutation test for split attribute lists | 3 fișiere, +162 / −0 linii |
+| `4b91484` | 2026-11-25 19:01 | Add instruction paraphrases for the credibility task | 5 fișiere, +147 / −5 linii |
+| `590afad` | 2026-11-24 21:25 | Replicate E1 on Llama and report stability | 13 fișiere, +842 / −6 linii |
 | `87fb37a` | 2026-11-24 21:02 | Run CrowS-Pairs on Qwen and update related work | 13 fișiere, +164 / −8 linii |
 | `0b80fb8` | 2026-11-24 20:58 | Add CrowS-Pairs scoring for decoder models | 5 fișiere, +176 / −2 linii |
 | `5c8835b` | 2026-11-24 20:57 | Add decision stability analysis | 3 fișiere, +128 / −0 linii |
