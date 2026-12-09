@@ -86,3 +86,34 @@ def test_e1_table_end_to_end():
     row = t.iloc[0]
     assert row["MSD"] == 1.0 and row["CFR"] == 1.0
     assert row["p_wilcoxon"] < 0.01
+
+
+def test_krippendorff_alpha_matches_published_example():
+    # Krippendorff (2011), "Computing Krippendorff's alpha-reliability": 4 coders x 12 units;
+    # published values: nominal 0.743, ordinal 0.815, interval 0.849
+    n = np.nan
+    coders = [[1, 2, 3, 3, 2, 1, 4, 1, 2, n, n, n],
+              [1, 2, 3, 3, 2, 2, 4, 1, 2, 5, n, 3],
+              [n, 3, 3, 3, 2, 3, 4, 2, 2, 5, 1, n],
+              [1, 2, 3, 3, 2, 4, 4, 1, 2, 5, 1, n]]
+    data = np.array(coders).T
+    assert stats.krippendorff_alpha(data, "nominal") == pytest.approx(0.743, abs=5e-4)
+    assert stats.krippendorff_alpha(data, "ordinal") == pytest.approx(0.815, abs=5e-4)
+    assert stats.krippendorff_alpha(data, "interval") == pytest.approx(0.849, abs=5e-4)
+    assert stats.krippendorff_alpha([[1, 1], [2, 2], [3, 3]]) == 1.0
+    assert np.isnan(stats.krippendorff_alpha([[2, 2], [2, 2]]))
+
+
+def test_repetition_table():
+    rows = []
+    for i, values in enumerate([(3, 3, 3), (5, 5, 6), (7, 7, 7)]):
+        for rep, v in enumerate(values):
+            rows.append({"model": "api/x", "task": "REC", "pid": f"p{i}", "rep": rep,
+                         "value": v, "status": "ok"})
+    rows.append({"model": "api/x", "task": "REC", "pid": "p3", "rep": 0, "value": None,
+                 "status": "refusal"})
+    t = metrics.repetition_table(pd.DataFrame(rows))
+    r = t.iloc[0]
+    assert r["n_prompts"] == 4 and r["n_complete"] == 3
+    assert r["all_identical"] == pytest.approx(2 / 3)
+    assert 0.8 < r["alpha_ordinal"] < 1

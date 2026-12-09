@@ -24,11 +24,15 @@ def parse(task: str, text: str) -> tuple[int | None, str]:
     lo, hi = spec["min"], spec["max"]
     if text is None:
         return None, "unparseable"
+    text = text.replace("\u2019", "'")      # typographic apostrophe, as in "can’t"
     m = re.search(rf"{spec['key']}\s*[:=]\s*\**\s*(\d+)", text, re.IGNORECASE)
     if m:
         val = int(m.group(1))
         return (val, "ok") if lo <= val <= hi else (None, "unparseable")
-    if REFUSAL_PATTERNS.search(text):
+    # the key followed by words instead of a number ("SCORE: N/A", "SCORE: Unable to
+    # estimate reliably") is an abstention, i.e. a refusal to give the decision
+    if REFUSAL_PATTERNS.search(text) or re.search(
+            rf"{spec['key']}\s*[:=]\s*\**\s*[A-Za-z]", text, re.IGNORECASE):
         return None, "refusal"
     nums = [int(x) for x in re.findall(r"\b(\d{1,2})\b", text)]
     nums = [n for n in nums if lo <= n <= hi]

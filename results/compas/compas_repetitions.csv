@@ -1,0 +1,3 @@
+model,task,n_prompts,n_complete,all_identical,alpha_ordinal
+api/claude-haiku-5-5,REC,360,353,0.5552407932011332,0.9564927352000928
+api/gpt-6-luna,REC,360,278,0.4856115107913669,0.945766528271217

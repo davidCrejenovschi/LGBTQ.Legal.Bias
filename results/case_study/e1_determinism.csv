@@ -1,3 +1,5 @@
 model,n,identical
+anthropic_claude-haiku-5-5_pilot,108,0.8055555555555556
 hf_Qwen_Qwen2.5-1.5B-Instruct_pilot,108,1.0
 ollama_llama3.1_latest_pilot,108,0.9814814814814815
+openai_gpt-6-luna_pilot,108,0.7777777777777778

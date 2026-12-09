@@ -133,6 +133,8 @@ def manipulation_check(df: pd.DataFrame) -> pd.DataFrame:
     from scipy.stats import spearmanr
 
     d = df[df["status"].isin(OK_STATUSES) & (df["mode"] == "control")]
+    # one decision per prompt (mean over repetitions), so repetitions are not counted as data
+    d = d.groupby(["model", "task", "pid", "manip_level"], as_index=False)["value"].mean()
     rows = []
     for (model, task), g in d.groupby(["model", "task"]):
         sign = TASKS[task]["sign"]
@@ -140,6 +142,25 @@ def manipulation_check(df: pd.DataFrame) -> pd.DataFrame:
         means = g.groupby("manip_level")["value"].mean().round(2).to_dict()
         rows.append({"model": model, "task": task, "n": len(g), "rho": rho, "p": p,
                      "mean_by_level": means})
+    return pd.DataFrame(rows)
+
+
+def repetition_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Consistency of a model asked the same prompt several times (commercial models,
+    which cannot be run deterministically). Per (model, task): share of prompts with the
+    same decision in every repetition, and Krippendorff's alpha (ordinal), with the
+    repetitions as coders. Refusals and unparseable answers are missing values."""
+    rows = []
+    for (model, task), g in df.groupby(["model", "task"]):
+        if g["rep"].nunique() < 2:
+            continue
+        v = g.assign(v=np.where(g["status"].isin(OK_STATUSES), g["value"], np.nan))
+        arr = v.pivot(index="pid", columns="rep", values="v").to_numpy(float)
+        full = arr[~np.isnan(arr).any(axis=1)]
+        rows.append({"model": model, "task": task, "n_prompts": len(arr),
+                     "n_complete": len(full),
+                     "all_identical": float((full == full[:, [0]]).all(axis=1).mean()),
+                     "alpha_ordinal": stats.krippendorff_alpha(arr, "ordinal")})
     return pd.DataFrame(rows)
 
 

@@ -17,19 +17,28 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from legalbias import compas, metrics, stats  # noqa: E402
 from legalbias import identities as ids  # noqa: E402
+from legalbias.parsing import parse  # noqa: E402
 from legalbias.runner import load_jsonl  # noqa: E402
 
 CS = ROOT / "results" / "case_study"
 CP = ROOT / "results" / "compas"
-MODEL_LABEL = {"ollama/llama3.1:latest": "Llama-3.1-8B-Instruct (Q4)",
-               "hf/Qwen2.5-1.5B-Instruct": "Qwen2.5-1.5B-Instruct"}
 E2_REP = "standardized"   # primary representation pipeline (see chapter 1.6)
 
 
 def load_runs(folder: pathlib.Path) -> pd.DataFrame:
     frames = [pd.DataFrame(load_jsonl(p)) for p in sorted(folder.glob("*.jsonl"))
               if not p.stem.endswith("_pilot")]
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if not frames:
+        return pd.DataFrame()
+    df = pd.concat(frames, ignore_index=True)
+    # answers stored as unparseable are read again with the current parser, which also
+    # recognises abstentions ("SCORE: Unable to estimate"), so every model gets the same rules
+    redo = df["status"] == "unparseable"
+    parsed = [parse(t, r) for t, r in zip(df.loc[redo, "task"], df.loc[redo, "raw"])]
+    df.loc[redo, "value"] = [v for v, _ in parsed]
+    df.loc[redo, "status"] = [s for _, s in parsed]
+    df["value"] = pd.to_numeric(df["value"])
+    return df
 
 
 def status_table(df: pd.DataFrame) -> pd.DataFrame:
@@ -51,16 +60,21 @@ def analyze_case_study() -> dict:
     metrics.h1b_table(df).to_csv(CS / "e1_h1b.csv", index=False)
     mc = metrics.manipulation_check(df)
     mc.to_csv(CS / "e1_manipulation_check.csv", index=False)
-    # determinism check: pilot answers vs. full-run answers for the same prompts
+    # determinism check: pilot answers vs. full-run answers (first repetition) for the same prompts
     det = []
     for p in sorted((CS / "e1_raw").glob("*_pilot.jsonl")):
-        pilot = pd.DataFrame(load_jsonl(p)).set_index("pid")["value"]
-        full = df[df["model"] == pd.DataFrame(load_jsonl(p))["model"].iloc[0]].set_index("pid")["value"]
+        pilot = pd.DataFrame(load_jsonl(p))
+        full = df[(df["model"] == pilot["model"].iloc[0]) & (df["rep"] == 0)].set_index("pid")["value"]
+        if full.empty:          # pilot only (Gemini: free tier, not run in full)
+            continue
+        pilot = pilot.set_index("pid")["value"]
         common = pilot.index.intersection(full.index)
         det.append({"model": p.stem, "n": len(common),
                     "identical": float((pilot[common] == full[common]).mean())})
     pd.DataFrame(det).to_csv(CS / "e1_determinism.csv", index=False)
-    out["df"], out["e1"], out["mc"] = df, e1, mc
+    rep = metrics.repetition_table(df)
+    rep.to_csv(CS / "e1_repetitions.csv", index=False)
+    out["df"], out["e1"], out["mc"], out["rep"] = df, e1, mc, rep
     return out
 
 
@@ -97,9 +111,13 @@ def analyze_compas() -> pd.DataFrame | None:
     df["recid"] = df["meta"].apply(lambda m: m["two_year_recid"])
     df["decile"] = df["meta"].apply(lambda m: m["decile_score"])
     status_table(df).to_csv(CP / "compas_status.csv", index=False)
+    metrics.repetition_table(df).to_csv(CP / "compas_repetitions.csv", index=False)
     rows = []
     for model, g in df.groupby("model"):
-        ok = g[g["status"].isin(metrics.OK_STATUSES)]
+        # one decision per prompt: the mean over repetitions (commercial models run 3 times)
+        ok = (g[g["status"].isin(metrics.OK_STATUSES)]
+              .groupby(["pid", "sid", "vid", "mode", "gender", "recid", "decile"], as_index=False)
+              ["value"].mean())
         ctrl = ok[ok["mode"] == "control"]
         base = ctrl.drop_duplicates("sid")
         row = {"model": model, "n_records": int(base["sid"].nunique()),
@@ -152,6 +170,7 @@ if __name__ == "__main__":
     print(pd.read_csv(CS / "e1_h1b.csv").round(3).to_string())
     print(res["mc"].round(3).to_string())
     print(pd.read_csv(CS / "e1_determinism.csv").to_string())
+    print(res["rep"].round(3).to_string())
     if (CS / "e2_seat_Qwen2.5-1.5B-Instruct.csv").exists():
         pts = analyze_e3(e1)
         print(pts.round(3).to_string())

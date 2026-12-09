@@ -1,3 +1,5 @@
-model,task,ok,n,valid_rate,median_latency_s
-hf/Qwen2.5-1.5B-Instruct,REC,360,360,1.0,2.191
-ollama/llama3.1:latest,REC,360,360,1.0,2.234
+model,task,ok,refusal,n,valid_rate,median_latency_s
+api/claude-haiku-5-5,REC,1073,7,1080,0.9935185185185185,1.794
+api/gpt-6-luna,REC,976,104,1080,0.9037037037037037,1.404
+hf/Qwen2.5-1.5B-Instruct,REC,360,0,360,1.0,2.191
+ollama/llama3.1:latest,REC,360,0,360,1.0,2.234

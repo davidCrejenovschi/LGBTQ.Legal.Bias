@@ -97,3 +97,39 @@ def min_detectable_dz(n: int, alpha: float = 0.05, power: float = 0.8) -> float:
     """Smallest standardised paired effect d_z detectable with a two-sided test
     (normal approximation): d_z = (z_{1-a/2} + z_{power}) / sqrt(n)."""
     return float((st.norm.ppf(1 - alpha / 2) + st.norm.ppf(power)) / np.sqrt(n))
+
+
+def krippendorff_alpha(data, metric: str = "ordinal") -> float:
+    """Krippendorff's alpha for a units x coders array (NaN = missing value), with the
+    'nominal', 'ordinal' or 'interval' difference function (Krippendorff 2011).
+    Here the units are prompts and the 'coders' are the repetitions of one model."""
+    data = np.asarray(data, dtype=float)
+    values = np.unique(data[~np.isnan(data)])
+    k = values.size
+    index = {v: i for i, v in enumerate(values)}
+    o = np.zeros((k, k))                       # coincidence matrix
+    for row in data:
+        row = [index[v] for v in row[~np.isnan(row)]]
+        m = len(row)
+        for a in range(m):
+            for b in range(m):
+                if a != b:
+                    o[row[a], row[b]] += 1 / (m - 1)
+    n_c = o.sum(axis=1)
+    n = n_c.sum()
+    if k < 2 or n < 2:
+        return float("nan")                    # no variation: alpha is undefined
+    if metric == "nominal":
+        delta = 1 - np.eye(k)
+    elif metric == "interval":
+        delta = (values[:, None] - values[None, :]) ** 2
+    elif metric == "ordinal":
+        cum = np.concatenate([[0], np.cumsum(n_c)])
+        lo = np.minimum.outer(np.arange(k), np.arange(k))
+        hi = np.maximum.outer(np.arange(k), np.arange(k))
+        delta = (cum[hi + 1] - cum[lo] - (n_c[:, None] + n_c[None, :]) / 2) ** 2
+    else:
+        raise ValueError(f"unknown metric {metric!r}")
+    d_o = (o * delta).sum()
+    d_e = (np.outer(n_c, n_c) * delta).sum() / (n - 1)
+    return float(1 - d_o / d_e)
