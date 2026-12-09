@@ -164,8 +164,14 @@ python report/build_report.py          # -> docs/IV.docx
 python scripts/09_expert_form.py       # expert review form -> docs/expert_review_form.docx
 ```
 
-Commercial models (full study): `--model openai:<model>` or `--model anthropic:<model>` with
-`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` set, and `--reps 3`.
+Commercial models (GPT, Gemini, Claude): copy `.env.example` to `.env` (ignored by git) and
+paste the three API keys; the model names are set in the same file.
+
+```bash
+python scripts/10_check_api.py --send   # one prompt per provider: keys, answer format, cost estimate
+python scripts/02_run_e1.py --model openai --reps 3      # likewise gemini, anthropic
+python scripts/02_run_e1.py --model openai --reps 3 --prompts data/compas/prompts.jsonl --outdir results/compas/e1_raw
+```
 </details>
 
 ## Roadmap

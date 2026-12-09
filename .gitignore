@@ -1,3 +1,7 @@
+# chei API (se pun in .env, dupa modelul din .env.example)
+.env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
 .pytest_cache/
