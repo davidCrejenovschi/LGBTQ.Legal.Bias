@@ -11,6 +11,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install (without torch/transformers, not needed by the unit tests)
-        run: pip install numpy scipy pandas python-docx pytest
+        run: pip install numpy scipy pandas python-docx latex2mathml pytest
       - name: Run unit tests
         run: python -m pytest -q

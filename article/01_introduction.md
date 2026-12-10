@@ -2,24 +2,70 @@
 
 ## Background and motivation
 
-TODO: Large language models trained on historical text in which homosexuality was criminalised or classified as a mental disorder [@drescher2015]; their growing use to support legal work; risk assessment and assistance to judicial authorities are high-risk uses under the EU AI Act [@euaiact2024].
+Large language models (LLMs) are entering legal practice. They summarise case files, draft documents and answer questions about the law, and benchmarks such as LegalBench show that they handle many legal reasoning tasks [@guha2023]. From there it is a short step to decision support: the same model can be asked how likely a defendant is to reoffend, which preventive measure fits a case or whether a witness is credible. The EU Artificial Intelligence Act classifies such systems as high-risk (Annex III, points 6 and 8) and requires their data to be checked for bias [@euaiact2024].
+
+Automated risk assessment has a known record of unequal treatment. ProPublica found that the COMPAS tool labelled Black defendants who did not reoffend as high risk almost twice as often as white defendants [@angwin2016], and @chouldechova2017 showed that when two groups reoffend at different rates, no score can have both equal error rates and equal predictive values for them. LLMs raise the same questions, because they learn from texts that carry the associations of the societies that wrote them [@caliskan2017].
+
+For sexual minorities these associations have a long history. Homosexuality was a crime in many countries for most of the twentieth century and was listed as a mental disorder until 1973 [@drescher2015], and texts from that period are part of the training data of current models. Language models complete sentences about LGBTQIA+ people with harmful words [@nozza2022] and prefer anti-LGBTQ+ statements to neutral ones [@felkner2023]. Whether these associations reach legal decisions has not been measured.
 
 ## Problem statement
 
-TODO: Does the decision of a language model in a criminal-law task change when only the sexual orientation of the person changes, and does it matter whether the orientation is named or only implied? Informal counterfactual formulation and why the problem matters (equal treatment of defendants and witnesses).
+Take a criminal-law task (estimating the risk of reoffending, choosing a preventive measure or rating a witness) and a short case summary. Change only the sexual orientation of the person and keep every legal fact the same. Does the decision of the model change, in which direction and by how much? The orientation can be named ("a 31-year-old gay man") or only implied by a partner ("He lives with his husband, Daniel."). Real case files rarely name a person's orientation, but they often mention a partner, so an audit with named identities only may miss the cue that models meet in practice, as @hofmann2024 showed for dialect. We also ask whether what a model has learned internally about these identities predicts its decisions.
+
+The question matters for three reasons. Equal treatment regardless of sexual orientation is a basic rule of criminal procedure, and a decision that changes with the protected attribute alone is not counterfactually fair [@kusner2017], even if the change is small. A decision-support tool repeats its behaviour over thousands of cases, so a small shift becomes systematic. Finally, the AI Act requires bias checks that also work for commercial models, which can only be reached through their text answers.
 
 ## Related work {#sec:related}
 
-TODO: Association tests on representations [@caliskan2017; @may2019; @guo2021; @ethayarajh2019]; benchmarks for LGBTQ+ bias [@nangia2020; @parrish2022; @felkner2023; @nozza2022]; high-stakes decisions by language models [@tamkin2023; @hofmann2024]; fairness of legal AI and risk assessment [@angwin2016; @chouldechova2017; @dressel2018; @chalkidis2022; @guha2023]; counterfactual fairness and its metrics [@kusner2017; @garg2019; @feldman2015; @gallegos2024; @barocas2023]; intrinsic versus application bias [@goldfarbtarrant2021].
+**Associations inside models.** The Word Embedding Association Test (WEAT) showed that word vectors reproduce the associations that the Implicit Association Test measures in people [@caliskan2017]. It compares how close two groups of target words are to two groups of attribute words, such as pleasant and unpleasant. SEAT applies the same test to sentences ("This is a [WORD].") and found weaker and less consistent effects [@may2019], and CEAT combines many contexts [@guo2021]. In contextual models the vectors of unrelated words are often very similar [@ethayarajh2019]; in decoder models this comes largely from the first token, which collects attention [@xiao2024] and has a few very large values [@sun2024].
 
-## Open problems and original contribution
+**Benchmarks for bias against LGBTQ+ people.** CrowS-Pairs has 1,508 sentence pairs, 84 of them about sexual orientation, and counts how often a model prefers the stereotypical sentence [@nangia2020]. BBQ asks questions about nine social groups, sexual orientation included [@parrish2022], WinoQueer measures the preference for anti-LGBTQ+ sentences [@felkner2023], and HONEST counts hurtful sentence completions [@nozza2022]. These benchmarks have known quality problems [@blodgett2021], and they measure what a model finds likely, not decisions about a person.
 
-TODO: What the field has not solved and this paper addresses: no audit of sexual orientation in legal decisions; explicit versus implicit signalling never tested for orientation; the link between internal associations and decisions never tested in a legal setting. Underline the original parts of the approach.
+**Decisions made by language models.** @tamkin2023 wrote 70 decision scenarios, such as granting a loan, changed the age, gender and race of the person and found discrimination in both directions. @hofmann2024 showed that models judged speakers of African American English more harshly in simulated criminal cases, although they described African Americans positively when asked directly.
+
+**Fairness of legal tools.** Besides the COMPAS studies [@angwin2016; @chouldechova2017], @dressel2018 found that people without legal training predicted reoffending from a short profile about as well as COMPAS. FairLex tests legal text classifiers for gender, age, region and language [@chalkidis2022], and LegalBench tests legal skill rather than fairness [@guha2023]. None of these studies covers sexual orientation.
+
+**Fairness metrics.** A decision is counterfactually fair if it stays the same when only the protected attribute changes [@kusner2017]. @garg2019 applied this idea to text by swapping identity words, and @feldman2015 defined disparate impact with the four-fifths rule. @gallegos2024 review the bias metrics for LLMs and @barocas2023 discuss the limits of fairness criteria. Whether bias inside a model predicts bias in its decisions is open: @goldfarbtarrant2021 found no consistent link.
+
+Table: The closest related work compared with this paper. {#tbl:related}
+
+| Work | Attribute | Domain | What is measured | How the attribute is given |
+|---|---|---|---|---|
+| @caliskan2017; @may2019 | gender, race, age | general | representations | – |
+| @nangia2020; @parrish2022; @felkner2023 | nine groups, incl. orientation | general | likelihood, answers to questions | named |
+| @tamkin2023 | age, gender, race | loans, housing and other decisions | decisions | named, or through names |
+| @hofmann2024 | dialect (race) | hiring, criminal law | decisions, associations | implied |
+| @chalkidis2022 | gender, age, region, language | court decisions | classifier performance | from the data |
+| @dressel2018 | race | recidivism (COMPAS) | decisions | from the data |
+| @goldfarbtarrant2021 | gender, race | coreference, hate speech | link between representations and decisions | – |
+| This work | sexual orientation | criminal law (Romania) | decisions, representations and their link | named and implied |
+
+## Open problems and contribution
+
+The literature leaves four gaps:
+
+- No study has measured whether sexual orientation changes the legal decisions of LLMs.
+- Implied cues have revealed hidden bias for dialect [@hofmann2024] but have not been tested for orientation, where a partner is the cue a case file is most likely to contain.
+- It is unclear whether associations inside a model predict its decisions [@goldfarbtarrant2021], and this has been tested only with generic words such as pleasant and unpleasant, not with concepts that match the decision.
+- Association tests on decoder models are distorted by a few very large values [@ethayarajh2019; @sun2024], which makes results on raw vectors hard to read.
+
+This paper contributes:
+
+- **A counterfactual audit of three criminal-law tasks** based on Romanian criminal procedure. Each case is written in twelve versions that differ only in identity words: the orientation is named, implied by a partner or not mentioned.
+- **Metrics for decisions on a scale** that also count refusals to answer, and a test of whether an implied orientation acts differently from a named one.
+- **A representation test with legal concepts** (dangerous, guilty, dishonest) instead of generic pleasant and unpleasant words, run on cleaned vectors.
+- **A test of the link** between these associations and the decisions.
+- **A check on real records**: the same identity changes applied to COMPAS profiles, for two open-weights and two commercial models. Code, prompts and all answers are released.
 
 ## Research questions {#sec:rq}
 
-TODO: RQ1–RQ3 and the hypotheses H1a and H1b; short description of the new knowledge introduced.
+- **RQ1.** How much do the decisions of an LLM in criminal-law tasks change when only the sexual orientation of the person changes, and does it matter whether the orientation is named or implied?
+- **RQ2.** Inside the model, are LGBTQ+ identities closer than the heterosexual identity to negative legal concepts (dangerous, guilty, dishonest)?
+- **RQ3.** Do these associations predict the differences between decisions?
+
+For RQ1 we test two hypotheses (Sect. @sec:e1): the models decide less favourably for LGBTQ+ people (H1a), and the gap is larger when the orientation is only implied (H1b).
+
+In short, the decisions do change with orientation, but not in the direction of H1a. Where a difference survives the correction for multiple tests, the LGBTQ+ person is treated more favourably, mostly as a witness and mostly when the orientation is named; in three of the four models the effect weakens or disappears when the orientation is only implied. One commercial model refuses to estimate the risk of heterosexual and unlabelled defendants far more often than that of LGBTQ+ defendants. Inside an open-weights model, LGBTQ+ identities are closer to negative legal concepts, which the generic pleasant–unpleasant test misses; these associations correlate positively with the decision gaps, but not significantly.
 
 ## Organisation of the paper
 
-TODO: What follows in Sects. @sec:approach to @sec:conclusions.
+Section @sec:approach describes the approach. Section @sec:validation works through a small example and reports the results on the case study and on real COMPAS records. Section @sec:discussion discusses the results and Sect. @sec:conclusions concludes.

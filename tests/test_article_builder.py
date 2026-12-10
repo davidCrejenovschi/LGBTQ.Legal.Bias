@@ -74,3 +74,28 @@ def test_reference_database_is_valid():
     for r in refs.values():
         assert r.entry.startswith(r.names.split()[0].split(",")[0]), r.key
         assert f"({r.year})" in r.entry, r.key
+
+
+def test_latex_becomes_native_word_math():
+    import omml   # loaded from article/ by the builder
+    M = "{%s}" % omml.M_NS
+    el = omml.to_omml(r"\frac{1}{n}\sum_{i=1}^{n} x_i = \bar{x}", display=True)
+    assert el.tag == M + "oMath" and el.find(M + "f") is not None
+    nary = el.find(f".//{M}nary")
+    assert nary.find(f"{M}naryPr/{M}limLoc").get(M + "val") == "undOvr"
+    assert "".join(nary.find(M + "e").itertext()) == "xi"          # operand stops at '='
+    assert el.find(f".//{M}bar") is not None
+    inner = omml.to_omml(r"\sum_s \mathbf{1}[a \neq b] = c").find(f".//{M}nary/{M}e")
+    assert "≠" in "".join(inner.itertext())                          # brackets kept together
+    with pytest.raises(ValueError, match="mtable"):
+        omml.to_omml(r"\begin{matrix} a \end{matrix}")
+
+
+def test_equations_are_numbered_and_inline_math_is_kept():
+    b = two_pass("$$ a = b $$ {#eq:one}\n\n$$ c = d $$ {#eq:two}\n\nBy Eq. (@eq:two), $x_i$ holds.\n")
+    assert b.n_eq == 2 and b.labels["eq:two"] == "2"
+    body = b.doc.element.body
+    assert len(body.findall(".//{%s}oMathPara" % ba.M_NS)) == 2
+    last = b.doc.paragraphs[-1]
+    assert "By Eq. (2)," in last.text
+    assert last._p.find("{%s}oMath" % ba.M_NS) is not None

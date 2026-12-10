@@ -19,7 +19,13 @@ Table: How the manuscript follows the author guidelines of the journal.
 | Abstract of 150–250 words without undefined abbreviations; 4–6 keywords | both counts checked by the builder; 6 keywords |
 | Citations by name and year; alphabetical list of the cited works only, with full DOI links | citations resolved by the builder from `article/references.md` |
 | Tables and figures numbered with Arabic numerals; captions "Fig. 1" without final punctuation | numbered and formatted by the builder |
-| Equations written with the equation editor | added together with the method section |
+| Equations written with the equation editor | native Word equations, converted by the builder from LaTeX |
 | Abbreviations defined at first mention; footnotes instead of endnotes | followed in the text; no endnotes |
 | "Statements and Declarations" (competing interests, funding); data availability statement | section before the references |
 | Use of language models documented in the methods | models and settings described in Sect. @sec:validation |
+
+# Appendix: development history (not part of the manuscript) {-}
+
+The code, the raw answers of every model and the article are kept in one Git repository. Table @tbl:git lists its commits; the scripts that produce the tables and figures are `scripts/05_analyze.py`, `article/make_tables.py`, `article/make_figures.py` and `article/toy_example.py`.
+
+[[include:generated/git_log.md]]

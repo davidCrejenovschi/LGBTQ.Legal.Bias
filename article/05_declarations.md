@@ -8,7 +8,9 @@
 
 **Use of large language models** Language models are the object of this study; the models, their versions and the decoding settings are described in Sect. @sec:validation.
 
-TODO: Ethics statement for the expert review of the scenarios, and whether an AI assistant was used to draft text or code (the journal asks that any use beyond copy editing be documented).
+**Ethics approval** Not applicable. The study involves no human participants; the case summaries are fictitious, and the COMPAS records are the public, anonymised data released by @propublica2016data.
+
+**Use of AI assistance** An AI coding assistant was used to help write the analysis code and to draft and edit parts of the text. The authors ran and checked all code, verified every result against the raw model answers and take full responsibility for the content of the manuscript.
 
 # References {-}
 

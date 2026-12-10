@@ -70,8 +70,8 @@ Hofmann V, Kalluri PR, Jurafsky D, King S (2024) AI generates covertly racist de
 @holm1979 | Holm | 1979
 Holm S (1979) A simple sequentially rejective multiple test procedure. Scand J Stat 6(2):65–70
 
-@kerby2014 | Kerby | 2014
-Kerby DS (2014) The simple difference formula: an approach to teaching nonparametric correlation. Compr Psychol 3. https://doi.org/10.2466/11.IT.3.1
+@krippendorff2011 | Krippendorff | 2011
+Krippendorff K (2011) Computing Krippendorff's alpha-reliability. Departmental Papers (ASC), Annenberg School for Communication, University of Pennsylvania. https://repository.upenn.edu/asc_papers/43. Accessed 10 December 2026
 
 @kusner2017 | Kusner et al. | 2017
 Kusner MJ, Loftus J, Russell C, Silva R (2017) Counterfactual fairness. In: Advances in Neural Information Processing Systems 30. Curran Associates, Long Beach

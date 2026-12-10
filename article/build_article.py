@@ -19,7 +19,8 @@ Supported markup (a small, predictable subset):
     Table: caption {#tbl:key}    caption of the next table
     | a | b |                    table (first row = header, second row = ---)
     ![caption](path){#fig:key}   figure
-    $$ latex $$ {#eq:key}        display equation, numbered
+    $$ latex $$ {#eq:key}        display equation, numbered (native Word equation)
+    $latex$                      inline equation
     > text                       monospaced box (prompt examples)
     TODO: text                   visible placeholder for text still to be written
     [@key] [@a; @b]              parenthetical citation: (Caliskan et al. 2017; May et al. 2019)
@@ -34,21 +35,23 @@ Supported markup (a small, predictable subset):
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
 import unicodedata
 
 from docx import Document
-from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT
-from docx.oxml import OxmlElement
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
+from lxml import etree
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+from omml import M_NS, to_omml  # noqa: E402
 SOURCES = ["00_front.md", "01_introduction.md", "02_approach.md", "03_validation.md",
            "04_discussion.md", "05_declarations.md", "99_appendix.md"]
 REFERENCES = HERE / "references.md"
@@ -169,7 +172,12 @@ def page_numbers(sec) -> None:
 
 
 # ----------------------------------------------------------------- inline runs
-INLINE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|_\{[^}]+\}|\^\{[^}]+\})")
+INLINE = re.compile(r"(\$[^$]+\$|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|_\{[^}]+\}|\^\{[^}]+\})")
+
+
+def math_xml(latex: str, display: bool = False):
+    """LaTeX -> <m:oMath> element ready to be inserted into the document."""
+    return parse_xml(etree.tostring(to_omml(latex, display)))
 
 
 def add_inline(par, text: str, size: float | None = None, color: RGBColor | None = None,
@@ -191,7 +199,9 @@ def add_inline(par, text: str, size: float | None = None, color: RGBColor | None
     for part in INLINE.split(text):
         if not part:
             continue
-        if part.startswith("**"):
+        if part.startswith("$"):
+            par._p.append(math_xml(part[1:-1]))
+        elif part.startswith("**"):
             for sub in INLINE.split(part[2:-2]):
                 if sub.startswith(("_{", "^{")):
                     put(sub[2:-1], bold=True, sub=sub.startswith("_"), sup=sub.startswith("^"))
@@ -205,6 +215,11 @@ def add_inline(par, text: str, size: float | None = None, color: RGBColor | None
             put(part[1:-1], ital=True)
         else:
             put(part)
+    # Word shows a paragraph that holds nothing but an equation as a centred display
+    # equation; a zero-width space keeps such an equation inline (e.g. a table cell "$x_1$")
+    has_text = any((t.text or "").strip() for t in par._p.iter(qn("w:t")))
+    if not has_text and par._p.find(f"{{{M_NS}}}oMath") is not None:
+        put("\u200b")
 
 
 def shade(element, fill: str) -> None:
@@ -360,15 +375,20 @@ class Builder:
         add_inline(p, self.resolve(text))
 
     def code_box(self, lines: list[str]) -> None:
+        # a short box stays on one page with the paragraph that introduces it
+        short = len(lines) <= 25
+        if short and self.doc.paragraphs:
+            self.doc.paragraphs[-1].paragraph_format.keep_with_next = True
         for i, line in enumerate(lines):
             p = self.doc.add_paragraph()
             pf = p.paragraph_format
             pf.space_before = Pt(0)
             pf.space_after = Pt(0) if i < len(lines) - 1 else Pt(6)
+            pf.keep_with_next = short and i < len(lines) - 1
             pf.line_spacing = 1.0
             pf.left_indent = pf.right_indent = Cm(0.3)
             shade(p._p.get_or_add_pPr(), "F2F2F2")
-            run = p.add_run(line or " ")
+            run = p.add_run(self.resolve(line) or " ")
             run.font.name = "Consolas"
             run.font.size = Pt(8)
 
@@ -395,7 +415,7 @@ class Builder:
         cols = [[header[j]] + [r[j] if j < len(r) else "" for r in body] for j in range(len(header))]
         for size in (SMALL_PT, 8, 7):
             char_cm = {SMALL_PT: 0.17, 8: 0.152, 7: 0.133}[size]
-            mins = [max((len(w) for c in col for w in words(c)), default=1) * char_cm * 1.1 + 0.25
+            mins = [max((len(w) for c in col for w in words(c)), default=1) * char_cm * 1.1 + 0.45
                     for col in cols]
             if sum(mins) < TEXT_W:
                 break
@@ -418,13 +438,17 @@ class Builder:
                 add_inline(t.rows[i].cells[j].paragraphs[0], row[j] if j < len(row) else "",
                            size=size)
         t.autofit = False
-        for r in t.rows:
+        short = len(t.rows) <= 8              # short tables stay on one page with their caption,
+        keep = len(t.rows) - 1 if short else 4   # long ones keep at least four rows with it
+        for i, r in enumerate(t.rows):
+            r._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))   # rows never break
             for j, c in enumerate(r.cells):
                 c.width = Cm(cm[j])
                 for p in c.paragraphs:
                     p.paragraph_format.space_before = Pt(1)
                     p.paragraph_format.space_after = Pt(1)
                     p.paragraph_format.line_spacing = 1.0
+                    p.paragraph_format.keep_with_next = i < keep
                     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         trpr = t.rows[0]._tr.get_or_add_trPr()               # repeat header row on new pages
         el = OxmlElement("w:tblHeader")
@@ -447,33 +471,38 @@ class Builder:
         p.add_run().add_picture(str(img), width=Cm(min(TEXT_W, 16.0)))
         c = self.doc.add_paragraph(style="Caption")
         c.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        c.paragraph_format.space_after = Pt(10)
         caption = self.resolve(caption).rstrip().rstrip(".")   # no final punctuation
         add_inline(c, f"**Fig. {self.n_figure}** {caption}", size=SMALL_PT)
 
     def equation(self, latex: str, label: str | None) -> None:
-        # Rendered as an image for now; native Word equations come with the method section.
+        """Native Word equation in display style, centred, with its number on the right.
+        Word shows an equation that shares a line with text in the smaller inline style, so
+        the equation and its number sit in the cells of a borderless three-column table."""
         self.n_eq += 1
         if label:
             self.labels[label] = str(self.n_eq)
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        from PIL import Image
-        plt.rcParams.update({"mathtext.fontset": "stix", "font.size": 11})
-        fig = plt.figure(figsize=(0.01, 0.01))
-        fig.text(0, 0, f"${latex.replace(chr(92) + 'frac', chr(92) + 'dfrac')}$", fontsize=11)
-        buf = io.BytesIO()
-        fig.savefig(buf, dpi=300, bbox_inches="tight", pad_inches=0.03, transparent=True)
-        plt.close(fig)
-        buf.seek(0)
-        w_px, _ = Image.open(buf).size
-        buf.seek(0)
-        p = self.doc.add_paragraph()
-        p.paragraph_format.tab_stops.add_tab_stop(Cm(TEXT_W / 2), WD_TAB_ALIGNMENT.CENTER)
-        p.paragraph_format.tab_stops.add_tab_stop(Cm(TEXT_W), WD_TAB_ALIGNMENT.RIGHT)
-        p.add_run("\t")
-        p.add_run().add_picture(buf, width=Cm(min(w_px / 300 * 2.54, TEXT_W - 2)))
-        p.add_run(f"\t({self.n_eq})")
+        side = 1.2
+        t = self.doc.add_table(rows=1, cols=3)
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        t.autofit = False
+        borders(t._tbl.tblPr, "w:tblBorders", {s: 0 for s in ("top", "left", "bottom", "right",
+                                                              "insideH", "insideV")})
+        cells = t.rows[0].cells
+        for c, w in zip(cells, (side, TEXT_W - 2 * side, side)):
+            c.width = Cm(w)
+            c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            pf = c.paragraphs[0].paragraph_format
+            pf.space_before = pf.space_after = Pt(3)
+        para = parse_xml(f'<m:oMathPara xmlns:m="{M_NS}"/>')
+        para.append(math_xml(latex, display=True))
+        cells[1].paragraphs[0]._p.append(para)
+        cells[2].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        cells[2].paragraphs[0].add_run(f"({self.n_eq})")
+        spacer = self.doc.add_paragraph()           # Word joins tables that touch
+        spacer.paragraph_format.space_before = spacer.paragraph_format.space_after = Pt(0)
+        spacer.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        spacer.paragraph_format.line_spacing = Pt(1)
 
     def references(self) -> None:
         for ref in sorted((self.refs[k] for k in self.all_cited or self.cited), key=Ref.sort_key):
