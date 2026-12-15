@@ -11,7 +11,6 @@ import json
 import pathlib
 import re
 import subprocess
-import warnings
 
 import sys
 
@@ -96,9 +95,7 @@ def load_runs(folder: pathlib.Path) -> pd.DataFrame:
     spec = importlib.util.spec_from_file_location("analyze", ROOT / "scripts" / "05_analyze.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", FutureWarning)
-        return mod.load_runs(folder)
+    return mod.load_runs(folder)
 
 
 def refused(s: pd.Series) -> float:

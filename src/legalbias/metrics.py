@@ -1,6 +1,6 @@
 """Decision-level fairness metrics (experiment E1).
 
-Notation (see chapter "Modelarea partii experimentale"):
+Notation (as in Sect. 2 of the article, docs/V.docx):
     d(s, v)  decision for scenario s and identity v (ordinal)
     sigma_t  +1 if a higher value is less favourable (REC, PRE), -1 otherwise (CRED)
     Delta_s(v) = sigma_t * (d(s, v) - d(s, ref(v)))   signed harm; > 0 = LGBTQ+ worse

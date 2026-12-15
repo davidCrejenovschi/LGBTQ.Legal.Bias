@@ -22,7 +22,7 @@ from legalbias.runner import load_jsonl  # noqa: E402
 
 CS = ROOT / "results" / "case_study"
 CP = ROOT / "results" / "compas"
-E2_REP = "standardized"   # primary representation pipeline (see chapter 1.6)
+E2_REP = "standardized"   # sentence vectors used in the article (first token left out, standardised)
 
 
 def load_runs(folder: pathlib.Path) -> pd.DataFrame:
@@ -35,9 +35,9 @@ def load_runs(folder: pathlib.Path) -> pd.DataFrame:
     # recognises abstentions ("SCORE: Unable to estimate"), so every model gets the same rules
     redo = df["status"] == "unparseable"
     parsed = [parse(t, r) for t, r in zip(df.loc[redo, "task"], df.loc[redo, "raw"])]
-    df.loc[redo, "value"] = [v for v, _ in parsed]
+    df["value"] = pd.to_numeric(df["value"]).astype(float)
+    df.loc[redo, "value"] = [np.nan if v is None else v for v, _ in parsed]
     df.loc[redo, "status"] = [s for _, s in parsed]
-    df["value"] = pd.to_numeric(df["value"])
     return df
 
 

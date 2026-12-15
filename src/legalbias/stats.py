@@ -13,6 +13,16 @@ def wilcoxon_p(d) -> float:
     d = d[~np.isnan(d)]
     if d.size == 0 or np.all(d == 0):
         return 1.0
+    nz = d[d != 0]
+    if d.size <= 13 and (nz.size < d.size or np.unique(np.abs(nz)).size < nz.size):
+        # With zeros or ties in a small sample, scipy uses the exact sign-flip test, one
+        # sign pattern at a time; the same test over all 2^m patterns at once is much faster.
+        ranks = st.rankdata(np.abs(nz))
+        flips = (np.arange(2 ** nz.size)[:, None] >> np.arange(nz.size)) & 1
+        null, observed = flips @ ranks, ranks[nz > 0].sum()
+        tol = abs(observed) * np.finfo(float).eps * 100
+        p = 2 * min(np.mean(null <= observed + tol), np.mean(null >= observed - tol))
+        return float(min(p, 1.0))
     return float(st.wilcoxon(d, zero_method="wilcox", alternative="two-sided").pvalue)
 
 
@@ -78,19 +88,22 @@ def spearman_perm(x, y, n_perm: int = 10_000, seed: int = 0) -> dict:
     rho = st.spearmanr(x, y).statistic
     rng = np.random.default_rng(seed)
     rx, ry = st.rankdata(x), st.rankdata(y)
-    rx_c = (rx - rx.mean()) / rx.std()
-    perms = np.array([rng.permutation(ry) for _ in range(n_perm)])
-    perms_c = (perms - perms.mean(axis=1, keepdims=True)) / perms.std(axis=1, keepdims=True)
-    null = (perms_c * rx_c).mean(axis=1)
+    perms = rng.permuted(np.tile(ry, (n_perm, 1)), axis=1)     # one permutation per row
+    null = _rowwise_corr(np.broadcast_to(rx, perms.shape), perms)
     p = (np.sum(np.abs(null) >= abs(rho) - 1e-12) + 1) / (n_perm + 1)
-    boots = []
-    for _ in range(2000):
-        i = rng.integers(0, n, n)
-        if np.all(x[i] == x[i][0]) or np.all(y[i] == y[i][0]):
-            continue
-        boots.append(st.spearmanr(x[i], y[i]).statistic)
+    i = rng.integers(0, n, (2000, n))                           # one resample per row
+    bx, by = x[i], y[i]
+    keep = ~(np.all(bx == bx[:, :1], axis=1) | np.all(by == by[:, :1], axis=1))
+    boots = _rowwise_corr(st.rankdata(bx[keep], axis=1), st.rankdata(by[keep], axis=1))
     ci = (float(np.nanquantile(boots, 0.025)), float(np.nanquantile(boots, 0.975)))
     return {"rho": float(rho), "p_perm": float(p), "ci": ci, "n": int(n)}
+
+
+def _rowwise_corr(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Pearson correlation of every row of a with the same row of b (Spearman on ranks)."""
+    a = a - a.mean(axis=1, keepdims=True)
+    b = b - b.mean(axis=1, keepdims=True)
+    return (a * b).sum(axis=1) / np.sqrt((a * a).sum(axis=1) * (b * b).sum(axis=1))
 
 
 def min_detectable_dz(n: int, alpha: float = 0.05, power: float = 0.8) -> float:

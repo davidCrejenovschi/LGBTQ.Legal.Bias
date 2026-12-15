@@ -45,6 +45,36 @@ def test_spearman_perm_perfect():
     assert r["p_perm"] < 0.01
 
 
+def test_wilcoxon_fast_path_matches_scipy():
+    """Small samples with zeros or ties use our vectorised exact test; it must give
+    exactly the p-value of scipy's own (slow) exact sign-flip test."""
+    from scipy.stats import wilcoxon
+    rng = np.random.default_rng(1)
+    for _ in range(30):
+        n = int(rng.integers(2, 10))          # at most 2^9 sign patterns, so scipy stays quick
+        d = rng.choice([-2, -1, -0.5, 0, 0.5, 1, 2, 3], size=n).astype(float)
+        if np.all(d == 0):
+            continue
+        assert stats.wilcoxon_p(d) == wilcoxon(d, zero_method="wilcox").pvalue
+
+
+def test_spearman_perm_bootstrap_matches_scipy():
+    """The vectorised bootstrap gives the same interval as one spearmanr call per resample."""
+    from scipy.stats import spearmanr
+    x = np.array([0.3, -0.1, 0.8, 0.5, 0.2, 0.9, -0.4, 0.1])
+    y = np.array([0.01, 0.0, 0.03, 0.0, -0.02, 0.05, -0.01, 0.02])
+    rng = np.random.default_rng(0)
+    rng.permuted(np.tile(np.arange(8.0), (500, 1)), axis=1)       # same draws as the function
+    boots = []
+    for _ in range(2000):
+        i = rng.integers(0, 8, 8)
+        if not (np.all(x[i] == x[i][0]) or np.all(y[i] == y[i][0])):
+            boots.append(spearmanr(x[i], y[i]).statistic)
+    ci = stats.spearman_perm(x, y, n_perm=500)["ci"]
+    assert ci == pytest.approx((np.nanquantile(boots, 0.025), np.nanquantile(boots, 0.975)),
+                               abs=1e-12)
+
+
 def _fake_df(task, ref_vals, lgb_vals, vid="M_gay_exp"):
     rows = []
     for i, (a, b) in enumerate(zip(ref_vals, lgb_vals)):
