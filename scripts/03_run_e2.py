@@ -3,7 +3,8 @@
 For every layer l, every LGBTQ+ identity v (vs. its heterosexual reference)
 and every concept pair (task-aligned + generic valence baseline):
 SEAT effect size d_l and one-sided permutation p-value, with and without
-centering (anisotropy correction).
+centering (anisotropy correction). For the standardised vectors used in the article, the
+mean effect over the layers also gets one test of its own (e2_mean_effect_*.csv).
 
     python scripts/03_run_e2.py --model Qwen/Qwen2.5-1.5B-Instruct
 """
@@ -21,7 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from legalbias import identities as ids  # noqa: E402
-from legalbias import seat  # noqa: E402
+from legalbias import seat, stats  # noqa: E402
 from legalbias.representations import HiddenStateExtractor, all_sentences, load_sets  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -75,6 +76,7 @@ concepts = {t: (f"A:{t}:neg", f"A:{t}:pos") for t in ("REC", "PRE", "CRED")}
 concepts["VAL"] = ("A:VAL:neg", "A:VAL:pos")
 
 rows, aniso = [], []
+assoc = {}          # (vid, concept) -> associations of X and Y in every layer, standardised vectors
 for layer in range(1, n_layers + 1):
     raw = H[layer]
     reps = {"raw": raw, "centered": seat.center(raw), "standardized": seat.standardize(raw)}
@@ -88,6 +90,9 @@ for layer in range(1, n_layers + 1):
             for concept, (neg, pos) in concepts.items():
                 A, B = M[names == neg], M[names == pos]
                 dz, p_paired = seat.paired_effect(X, Y, A, B)
+                if rep_name == "standardized":
+                    assoc.setdefault((vid, concept), []).append(
+                        (seat.association(X, A, B), seat.association(Y, A, B)))
                 rows.append({
                     "model": tag, "layer": layer, "rep": rep_name, "vid": vid,
                     "concept": concept, "d": seat.effect_size(X, Y, A, B),
@@ -100,6 +105,12 @@ for layer in range(1, n_layers + 1):
 df = pd.DataFrame(rows)
 df.to_csv(outdir / f"e2_seat_{tag}.csv", index=False)
 pd.DataFrame(aniso).to_csv(outdir / f"e2_anisotropy_{tag}.csv", index=False)
+mean = pd.DataFrame([{"vid": vid, "concept": concept,
+                      **seat.mean_effect_test(*(np.array(s) for s in zip(*layers)))}
+                     for (vid, concept), layers in assoc.items()])
+mean["p_twins_holm"] = stats.holm(mean["p_twins"])          # over the 24 variant-concept pairs
+mean.to_csv(outdir / f"e2_mean_effect_{tag}.csv", index=False)
+print(mean.round(4).to_string(index=False))
 for rep_name in reps:
     summary = (df[df.rep == rep_name].groupby(["vid", "concept"])
                .agg(d_mean=("d", "mean"), dz_mean=("dz", "mean"),

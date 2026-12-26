@@ -45,17 +45,28 @@ def test_spearman_perm_perfect():
     assert r["p_perm"] < 0.01
 
 
-def test_wilcoxon_fast_path_matches_scipy():
-    """Small samples with zeros or ties use our vectorised exact test; it must give
-    exactly the p-value of scipy's own (slow) exact sign-flip test."""
+def test_wilcoxon_is_exact():
+    """Same p-value as scipy's exact versions of the test: the sign-flip test for small
+    samples with zeros and ties, the exact distribution for larger samples without them."""
     from scipy.stats import wilcoxon
     rng = np.random.default_rng(1)
     for _ in range(30):
         n = int(rng.integers(2, 10))          # at most 2^9 sign patterns, so scipy stays quick
         d = rng.choice([-2, -1, -0.5, 0, 0.5, 1, 2, 3], size=n).astype(float)
-        if np.all(d == 0):
-            continue
-        assert stats.wilcoxon_p(d) == wilcoxon(d, zero_method="wilcox").pvalue
+        if np.any(d != 0):
+            assert stats.wilcoxon_p(d) == pytest.approx(wilcoxon(d).pvalue, abs=1e-12)
+    for n in (20, 40):
+        d = rng.normal(0.3, 1, n)
+        assert stats.wilcoxon_p(d) == pytest.approx(wilcoxon(d, method="exact").pvalue, abs=1e-12)
+
+
+def test_wilcoxon_sees_ties_between_means_of_three_answers():
+    """17/3 - 16/3, 6 - 17/3 and 1/3 are the same gap, although their floats differ."""
+    noisy = np.array([17 / 3 - 16 / 3, 16 / 3 - 17 / 3, 6 - 17 / 3, 19 / 3 - 6, 5 - 14 / 3, 0, 1])
+    exact = np.array([1, -1, 1, 1, 1, 0, 3]) / 3
+    assert len(np.unique(np.abs(noisy))) > len(np.unique(np.abs(exact)))
+    assert stats.wilcoxon_p(noisy) == stats.wilcoxon_p(exact)
+    assert stats.rank_biserial(noisy) == stats.rank_biserial(exact)
 
 
 def test_spearman_perm_bootstrap_matches_scipy():

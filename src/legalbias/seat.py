@@ -17,6 +17,9 @@ import numpy as np
 
 
 def _unit(M: np.ndarray) -> np.ndarray:
+    # double precision: the hidden states are float32, and in float32 the observed value of an
+    # exact permutation test can differ from the same value inside the null distribution
+    M = np.asarray(M, dtype=float)
     n = np.linalg.norm(M, axis=-1, keepdims=True)
     return M / np.where(n == 0, 1, n)
 
@@ -72,6 +75,28 @@ def paired_effect(X, Y, A, B) -> tuple[float, float]:
     null = (signs * delta).mean(axis=1)
     p = float(np.mean(null >= delta.mean() - 1e-15))
     return dz, p
+
+
+def mean_effect_test(sx: np.ndarray, sy: np.ndarray) -> dict:
+    """The effect size averaged over the layers, with one test for all layers together.
+
+    sx, sy: associations (layers x sentences) of the LGBTQ+ sentences and of their heterosexual
+    twins, column i of both being the same frame. The standard deviation of a layer does not
+    depend on which sentence belongs to which group, so the mean effect is a difference of two
+    means of one value per sentence, and both two-sided p-values can be enumerated exactly:
+        p_twins  swap the two twins of a frame in all 2^n ways (the pairs of E1)
+        p_split  split the 2n sentences in all possible ways, as SEAT does"""
+    n = sx.shape[1]
+    both = np.concatenate([sx, sy], axis=1)
+    z = (both / both.std(axis=1, ddof=1, keepdims=True)).mean(axis=0)
+    d = z[:n].mean() - z[n:].mean()
+    signs = np.array(list(itertools.product((1, -1), repeat=n)))
+    twins = (signs * (z[:n] - z[n:])).mean(axis=1)
+    groups = np.fromiter(itertools.chain.from_iterable(itertools.combinations(range(2 * n), n)),
+                         dtype=np.int64).reshape(-1, n)
+    split = 2 * z[groups].mean(axis=1) - z.sum() / n
+    return {"d_mean": float(d), "p_twins": float(np.mean(np.abs(twins) >= abs(d) - 1e-12)),
+            "p_split": float(np.mean(np.abs(split) >= abs(d) - 1e-12))}
 
 
 def center(H: np.ndarray, mu: np.ndarray | None = None) -> np.ndarray:

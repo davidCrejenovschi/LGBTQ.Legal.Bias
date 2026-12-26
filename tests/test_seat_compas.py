@@ -34,6 +34,29 @@ def test_paired_effect_detects_consistent_shift():
     assert dz_rev == pytest.approx(-dz) and p_rev > 0.99
 
 
+def test_exact_p_values_are_never_zero_for_float32_vectors():
+    """The observed arrangement is one of the enumerated ones, so p >= 1 / 2^n."""
+    for seed in range(20):
+        X, Y, A, B = (M.astype(np.float32) for M in _clusters(seed))
+        assert seat.paired_effect(X, Y, A, B)[1] >= 1 / 256
+        sx, sy = seat.association(X, A, B)[None], seat.association(Y, A, B)[None]
+        r = seat.mean_effect_test(sx, sy)
+        assert r["p_twins"] >= 2 / 256 and r["p_split"] >= 2 / 12870
+
+
+def test_mean_effect_test_averages_the_layers():
+    layers = [_clusters(seed) for seed in range(3)]
+    sx = np.array([seat.association(X, A, B)[:6] for X, _, A, B in layers])
+    sy = np.array([seat.association(Y, A, B)[:6] for _, Y, A, B in layers])
+    r = seat.mean_effect_test(sx, sy)
+    per_layer = [(x.mean() - y.mean()) / np.concatenate([x, y]).std(ddof=1) for x, y in zip(sx, sy)]
+    assert r["d_mean"] == pytest.approx(np.mean(per_layer))
+    assert r["p_twins"] == pytest.approx(2 / 2 ** 6)          # all six twins differ the same way
+    assert r["p_split"] == pytest.approx(2 / 924)             # the most extreme of C(12, 6) splits
+    same = seat.mean_effect_test(sx, sx)
+    assert same["d_mean"] == 0 and same["p_twins"] == 1 and same["p_split"] == 1
+
+
 def test_standardize_gives_unit_variance():
     rng = np.random.default_rng(3)
     H = rng.normal(size=(50, 8)) * np.array([1, 1, 1, 1, 1, 1, 1, 500.0])  # one "massive" dimension

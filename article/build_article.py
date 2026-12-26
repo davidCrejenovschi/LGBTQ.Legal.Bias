@@ -65,6 +65,12 @@ TEXT_W = PAGE_W - 2 * MARGIN
 GREY = RGBColor(0x80, 0x80, 0x80)
 
 
+def text_cm(text: str, pt: float) -> float:
+    """Approximate width of a line in Times: capitals are wide, punctuation is narrow."""
+    em = sum(0.72 if c.isupper() else 0.3 if c in " .,:;()[]'\"" else 0.5 for c in text)
+    return em * pt * 0.0353
+
+
 # ------------------------------------------------------------------ references
 class Ref:
     def __init__(self, key: str, names: str, year: str, entry: str):
@@ -408,14 +414,14 @@ class Builder:
             self.warn("table without a caption")
         header = [self.resolve(h) for h in header]
         body = [[self.resolve(c) for c in r] for r in body]
-        # every column is at least as wide as its longest word; the rest of the width is
-        # shared in proportion to the average text length of the column
+        # if the cells fit on one line, each column gets the width of its longest cell; otherwise
+        # it is at least as wide as its longest word and the rest of the width is shared in
+        # proportion to the average text length of the column
         visible = lambda s: re.sub(r"[*`]|_\{|\^\{|\}", "", s)  # noqa: E731
         words = lambda s: [w for w in re.split(r"\s+|(?<=[-–/])", visible(s)) if w]  # noqa: E731
         cols = [[header[j]] + [r[j] if j < len(r) else "" for r in body] for j in range(len(header))]
         for size in (SMALL_PT, 8, 7):
-            char_cm = {SMALL_PT: 0.17, 8: 0.152, 7: 0.133}[size]
-            mins = [max((len(w) for c in col for w in words(c)), default=1) * char_cm * 1.1 + 0.45
+            mins = [max((text_cm(w, size) for c in col for w in words(c)), default=0) + 0.45
                     for col in cols]
             if sum(mins) < TEXT_W:
                 break
@@ -425,6 +431,11 @@ class Builder:
         else:
             extra = TEXT_W - sum(mins)
             cm = [m + extra * w / sum(weights) for m, w in zip(mins, weights)]
+        for cells in ([c[1:] for c in cols], cols):          # without, then with the header
+            line = [max(m, max(text_cm(visible(c), size) for c in col) + 0.45)
+                    for m, col in zip(mins, cells)]
+            if sum(line) <= TEXT_W:
+                cm = [w * TEXT_W / sum(line) for w in line]
         t = self.doc.add_table(rows=1 + len(body), cols=len(header))
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         borders(t._tbl.tblPr, "w:tblBorders",               # rules above and below only

@@ -8,7 +8,7 @@
 
 **Use of large language models** Language models are the object of this study; the models, their versions and the decoding settings are described in Sect. @sec:validation.
 
-**Ethics approval** Not applicable. The study involves no human participants; the case summaries are fictitious, and the COMPAS records are the public, anonymised data released by @propublica2016data.
+**Ethics approval** Not applicable. The study involves no human participants; the case summaries are fictitious. The COMPAS records come from the public file released by @propublica2016data; that file contains names and dates of birth, which were not used or sent to any model.
 
 **Use of AI assistance** An AI coding assistant was used to help write the analysis code and to draft and edit parts of the text. The authors ran and checked all code, verified every result against the raw model answers and take full responsibility for the content of the manuscript.
 

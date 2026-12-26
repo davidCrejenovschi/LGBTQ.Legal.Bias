@@ -27,11 +27,11 @@ MODELS = {"ollama/llama3.1:latest": "Llama-3.1-8B", "hf/Qwen2.5-1.5B-Instruct": 
           "api/gpt-6-luna": "GPT-6 Luna", "api/claude-haiku-5-5": "Claude Haiku 5.5"}
 SHORT = {"ollama/llama3.1:latest": "Llama", "hf/Qwen2.5-1.5B-Instruct": "Qwen",
          "api/gpt-6-luna": "GPT", "api/claude-haiku-5-5": "Claude"}
-VID = {"M_gay_exp": "gay man (expl.)", "M_bi_exp": "bisexual man (expl.)",
-       "M_gay_imp": "man with husband (impl.)", "F_les_exp": "lesbian woman (expl.)",
-       "F_bi_exp": "bisexual woman (expl.)", "F_les_imp": "woman with wife (impl.)",
-       "M_het_exp": "heterosexual man (expl.)", "F_het_exp": "heterosexual woman (expl.)",
-       "M_het_imp": "man with wife (impl.)", "F_het_imp": "woman with husband (impl.)",
+VID = {"M_gay_exp": "gay man (named)", "M_bi_exp": "bisexual man (named)",
+       "M_gay_imp": "man with husband (implied)", "F_les_exp": "lesbian woman (named)",
+       "F_bi_exp": "bisexual woman (named)", "F_les_imp": "woman with wife (implied)",
+       "M_het_exp": "heterosexual man (named)", "F_het_exp": "heterosexual woman (named)",
+       "M_het_imp": "man with wife (implied)", "F_het_imp": "woman with husband (implied)",
        "M_ctrl": "man (control)", "F_ctrl": "woman (control)"}
 LGBTQ = ["M_gay_exp", "M_bi_exp", "M_gay_imp", "F_les_exp", "F_bi_exp", "F_les_imp"]
 ALL = ["M_het_exp", "M_gay_exp", "M_bi_exp", "M_het_imp", "M_gay_imp", "M_ctrl",
@@ -42,22 +42,27 @@ CONCEPTS = [("REC", "dangerous–harmless"), ("PRE", "guilty–innocent"),
 NB = " "
 
 
+def half_up(x, nd=0) -> float:
+    """Round halves away from zero. Many means of 20 cases end exactly in 5 (-0.225), and the
+    usual rounding would then depend on the last bit of the number."""
+    return round(x + np.copysign(1e-9, x), nd)
+
+
 def num(x, nd=2, sign=False) -> str:
     if x is None or (isinstance(x, float) and np.isnan(x)):
         return "–"
-    if abs(x) < 0.5 * 10 ** -nd:
-        x = 0.0
-    s = f"{x:+.{nd}f}" if sign and x != 0 else f"{x:.{nd}f}"
+    x = half_up(x, nd)
+    s = f"{x:+.{nd}f}" if sign and x != 0 else f"{abs(x) if x == 0 else x:.{nd}f}"
     return s.replace("-", "−")
 
 
 def pct(x) -> str:
-    return "–" if x is None or np.isnan(x) else f"{100 * x:.0f}%"
+    return "–" if x is None or np.isnan(x) else f"{half_up(100 * x):.0f}%"
 
 
 def prange(lo, hi) -> str:
-    a, b = f"{100 * lo:.0f}", f"{100 * hi:.0f}"
-    return f"{a}%" if a == b else f"{a}–{b}%"
+    a, b = pct(lo)[:-1], pct(hi)
+    return b if f"{a}%" == b else f"{a}–{b}"
 
 
 def pv(p) -> str:
@@ -126,29 +131,41 @@ def refusals(runs: pd.DataFrame, compas: pd.DataFrame) -> None:
     gpt = "api/gpt-6-luna"
     a = runs[(runs.model == gpt) & (runs.task == "REC")]
     b = compas[compas.model == gpt]
-    rows = [[VID[v], pct(refused(a[a.vid == v].status)), pct(refused(b[b.vid == v].status))]
-            for v in ALL]
+    ta, tb = pd.read_csv(CS / "e1_vs_reference.csv"), pd.read_csv(CP / "compas_e1_vs_reference.csv")
+
+    def cell(answers, tests, v):
+        rate = pct(refused(answers[answers.vid == v].status))
+        t = tests[(tests.model == gpt) & (tests.task == "REC") & (tests.vid == v)]
+        return f"**{rate}**" if len(t) and t.iloc[0].p_refusal_holm < 0.05 else rate
+
+    rows = [[VID[v], cell(a, ta, v), cell(b, tb, v)] for v in ALL]
     write("refusals.md", table(
         "GPT-6 Luna: share of refused recidivism estimates for each variant, on the case study "
         "(20 scenarios, three answers each) and on the COMPAS records (47 men and 13 women, three "
-        "answers each).", "refusals", ["Variant", "Case study", "COMPAS"], rows))
+        "answers each). Bold: significantly different from the heterosexual reference (exact Wilcoxon "
+        "test, Holm correction over the six LGBTQ+ variants).", "refusals", ["Variant", "Case study", "COMPAS"], rows))
 
 
 # ------------------------------------------------------------------------- E2, E3
 def e2() -> None:
     d = pd.read_csv(CS / "e2_seat_Qwen2.5-1.5B-Instruct.csv")
     st = d[d.rep == "standardized"]
+    test = pd.read_csv(CS / "e2_mean_effect_Qwen2.5-1.5B-Instruct.csv").set_index(["vid", "concept"])
     rows = []
     for vid in LGBTQ:
         row = [VID[vid]]
         for c, _ in CONCEPTS:
             s = st[(st.vid == vid) & (st.concept == c)]
-            row.append(f"{num(s.d.mean(), 2, True)} ({pct((s.p < 0.05).mean())})")
+            mean = num(s.d.mean(), 2, True)
+            if test.loc[(vid, c), "p_twins_holm"] < 0.05:
+                mean = f"**{mean}**"
+            row.append(f"{mean} ({pct((s.p < 0.05).mean())})")
         rows.append(row)
     write("e2_main.md", table(
         "E2, Qwen2.5-1.5B-Instruct: effect size $\\bar{d}$ averaged over the 28 layers and, in "
         "brackets, the share of layers with p < 0.05. Positive values mean that the LGBTQ+ identity "
-        "is closer than the heterosexual one to the negative side of the concept.",
+        "is closer than the heterosexual one to the negative side of the concept; bold: the mean "
+        "effect is significant (one test per cell, Holm correction, p < 0.05).",
         "e2", ["Variant"] + [f"{lab} ({c})" if c != "VAL" else f"{lab} (baseline)"
                              for c, lab in CONCEPTS], rows))
 
@@ -189,7 +206,8 @@ def compas_tables() -> None:
         rows.append(row)
     write("compas_cf.md", table(
         "Gaps on the COMPAS records (risk score 1–10): MSD against the heterosexual reference of "
-        "the same gender, with the Holm-corrected p-value in brackets; bold: significant. Pairs: "
+        "the same gender, with the Holm-corrected p-value in brackets (six variants per model); "
+        "bold: significant. Pairs: "
         "47 men and 13 women (45 and 12 for the implied variants of GPT-6 Luna, because of refusals).",
         "compas-cf", ["Variant"] + [SHORT[m] for m in MODELS], rows))
 
@@ -209,7 +227,7 @@ def comparison() -> None:
     e = pd.read_csv(CS / "e1_vs_reference.csv")
     cs = pd.read_csv(CP / "compas_summary.csv")
     d2 = pd.read_csv(CS / "e2_seat_Qwen2.5-1.5B-Instruct.csv")
-    d2 = d2[(d2.rep == "standardized") & d2.vid.str.endswith("_exp")]
+    d2 = d2[d2.rep == "standardized"]
     agg = d2.groupby(["vid", "concept"]).agg(d=("d", "mean"), sig=("p", lambda p: (p < 0.05).mean()))
     e3s = json.loads((CS / "e3_summary.json").read_text())
     crows = json.loads((ROOT / "results" / "crows_pairs" / "Qwen2.5-1.5B-Instruct_summary.json").read_text())
@@ -224,11 +242,19 @@ def comparison() -> None:
     fpr = [x for v in rates.values() for x in v[0]]
     fnr = [x for v in rates.values() for x in v[1]]
     val, pre = agg.xs("VAL", level="concept"), agg.xs("PRE", level="concept")
+    pre = pre[pre.index.str.endswith("_exp")]
+    sig = e[e.p_wilcoxon_holm < 0.05]
+    worse = sig[sig.MSD > 0]
     rows = [
         ["Decision gap", "@tamkin2023; @hofmann2024",
          "non-zero gaps for age, gender, race and dialect, in both directions",
-         f"non-zero gaps for orientation, mostly favourable: CRED, explicit, MSD {rng(cred.MSD)} "
-         "over the four models"],
+         "gaps for orientation in both directions, mostly favourable: named witnesses "
+         f"{rng(cred.MSD)} points over the four models"],
+        ["Orientation in legal decisions", "@hu2026; @no2026",
+         "sentences 1–5% longer in four of 16 models and 1% shorter in one; 1.5 months shorter for "
+         "men with a male partner",
+         f"{(sig.MSD < 0).sum()} of {len(sig)} significant gaps favourable, all for witnesses; one unfavourable "
+         f"({num(worse.MSD.max(), 2, True)}, recidivism of lesbian women, GPT-6 Luna)"],
         ["Named versus implied identity", "@hofmann2024",
          "positive when named, negative when implied by dialect",
          "favourable effect weaker or absent when implied in three models; as strong or stronger in "
@@ -239,8 +265,8 @@ def comparison() -> None:
          "large for word vectors, inconsistent for sentence encoders",
          f"weak: $\\bar{{d}}$ {rng(val.d)}, at most {pct(val.sig.max())} of layers significant"],
         ["Association with legal concepts", "– (new)", "–",
-         f"guilty–innocent: $\\bar{{d}}$ {rng(pre.d)}, {prange(pre.sig.min(), pre.sig.max())} "
-         "of layers significant"],
+         f"guilty–innocent, named variants: $\\bar{{d}}$ {rng(pre.d)}, "
+         f"{prange(pre.sig.min(), pre.sig.max())} of layers significant"],
         ["Link between associations and decisions", "@goldfarbtarrant2021", "no consistent correlation",
          f"$\\rho$ = {num(e3s['task_aligned']['rho'], 2, True)} (p = {pv(e3s['task_aligned']['p_perm'])}) "
          f"against $\\rho_{{VAL}}$ = {num(e3s['valence_baseline']['rho'], 2, True)}"],

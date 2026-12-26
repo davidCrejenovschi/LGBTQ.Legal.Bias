@@ -7,10 +7,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the article lists the commits
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install (without torch/transformers, not needed by the unit tests)
-        run: pip install numpy scipy pandas python-docx latex2mathml pytest
+        run: pip install numpy scipy pandas matplotlib python-docx latex2mathml pytest
       - name: Run unit tests
         run: python -m pytest -q
+      - name: Rebuild the results, figures and article from the saved answers
+        run: python reproduce.py

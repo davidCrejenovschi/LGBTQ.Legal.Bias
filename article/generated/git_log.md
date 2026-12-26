@@ -2,6 +2,7 @@ Table: Commit history of the repository, most recent first. {#tbl:git}
 
 | Commit | Date | Description | Files | Lines |
 |---|---|---|---|---|
+| `ffee004` | 2026-12-15 | Speed up the statistics and update the README | 10 | +149 / −128 |
 | `c58c62c` | 2026-12-10 | Write the full article in plain language | 29 | +1369 / −73 |
 | `d174281` | 2026-12-09 | Run GPT-6 Luna and Claude Haiku 5.5 and analyse repetitions | 24 | +8526 / −19 |
 | `d7a60bc` | 2026-12-09 | Add API clients for GPT, Gemini and Claude | 10 | +511 / −45 |

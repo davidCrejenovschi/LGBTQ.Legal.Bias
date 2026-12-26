@@ -5,7 +5,7 @@
 The article is prepared for *Artificial Intelligence and Law* (Springer), the journal associated with the International Association for Artificial Intelligence and Law. It was chosen for three reasons.
 
 - **Standing.** It is the reference journal of the AI and law research community, with a Journal Impact Factor of 5.3 and a five-year Impact Factor of 4.8 (2025, as listed on the journal page).
-- **Scope.** Its aims and scope include evaluation and auditing techniques for legal AI systems and AI support for judicial decision-making, and ask for empirical contributions based on statistical inference rather than descriptive metrics. The article audits language models in three criminal-law decisions with paired statistical tests, so it falls directly within this scope. The journal also publishes recent work on large language models used in legal adjudication.
+- **Scope.** Its aims and scope include evaluation and auditing techniques for legal AI systems and AI support for judicial decision-making, and ask for empirical contributions based on statistical inference rather than descriptive metrics. The article audits language models in three criminal-law decisions with paired statistical tests, so it falls directly within this scope. The journal also publishes work close to this article, for example a test of gender bias in the sentences proposed by six AI models [@lam2026].
 - **Audience.** Journals such as *Computational Linguistics* or *Transactions of the ACL* would judge mainly the language-processing method. The people who decide whether language models may support courts, a high-risk use under the EU AI Act, read *Artificial Intelligence and Law*.
 
 Table: How the manuscript follows the author guidelines of the journal.
@@ -26,6 +26,6 @@ Table: How the manuscript follows the author guidelines of the journal.
 
 # Appendix: development history (not part of the manuscript) {-}
 
-The code, the raw answers of every model and the article are kept in one Git repository. Table @tbl:git lists its commits; the scripts that produce the tables and figures are `scripts/05_analyze.py`, `article/make_tables.py`, `article/make_figures.py` and `article/toy_example.py`.
+The code, the raw answers of every model and the article are kept in one Git repository. Table @tbl:git lists its commits. One command, `python reproduce.py`, rebuilds the results, the tables, the figures and this document from the saved answers.
 
 [[include:generated/git_log.md]]

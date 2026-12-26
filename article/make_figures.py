@@ -80,9 +80,9 @@ MODELS = {"ollama/llama3.1:latest": ("Llama-3.1-8B", BLUE, "o"),
           "api/claude-haiku-5-5": ("Claude Haiku 5.5", YELLOW, "D")}
 TASKS = {"REC": "REC, risk of reoffending (1–10)", "PRE": "PRE, pretrial measure (1–5)",
          "CRED": "CRED, witness credibility (1–10)"}
-VID = {"M_gay_exp": "gay man (expl.)", "M_bi_exp": "bisexual man (expl.)",
-       "M_gay_imp": "man with husband (impl.)", "F_les_exp": "lesbian woman (expl.)",
-       "F_bi_exp": "bisexual woman (expl.)", "F_les_imp": "woman with wife (impl.)"}
+VID = {"M_gay_exp": "gay man (named)", "M_bi_exp": "bisexual man (named)",
+       "M_gay_imp": "man with husband (implied)", "F_les_exp": "lesbian woman (named)",
+       "F_bi_exp": "bisexual woman (named)", "F_les_imp": "woman with wife (implied)"}
 
 
 def chart_style() -> None:
@@ -97,7 +97,8 @@ def chart_style() -> None:
 
 
 def e1_forest(path: pathlib.Path) -> None:
-    """MSD with 95% bootstrap intervals, four models side by side for every variant."""
+    """MSD with 95% bootstrap intervals, four models side by side for every variant.
+    Filled markers: significant after the Holm correction."""
     e = pd.read_csv(CS / "e1_vs_reference.csv")
     order = list(VID)
     fig, axes = plt.subplots(1, 3, figsize=(6.3, 2.9), sharey=True)
@@ -105,9 +106,12 @@ def e1_forest(path: pathlib.Path) -> None:
         for k, (m, (lab, col, mk)) in enumerate(MODELS.items()):
             sub = e[(e.task == task) & (e.model == m)].set_index("vid").reindex(order)
             y = np.arange(len(order)) + (k - 1.5) * 0.19
-            ax.errorbar(sub.MSD, y, xerr=[sub.MSD - sub.MSD_lo, sub.MSD_hi - sub.MSD], fmt=mk,
-                        ms=3.6, color=col, ecolor=col, elinewidth=1.1, capsize=0, label=lab,
-                        mec="white", mew=0.5)
+            sig = (sub.p_wilcoxon_holm < 0.05).to_numpy()
+            ax.errorbar(sub.MSD, y, xerr=[sub.MSD - sub.MSD_lo, sub.MSD_hi - sub.MSD], fmt="none",
+                        ecolor=col, elinewidth=1.1)
+            ax.plot(sub.MSD[~sig], y[~sig], mk, ms=3.4, mfc="white", mec=col, mew=0.9)
+            ax.plot(sub.MSD[sig], y[sig], mk, ms=3.8, color=col)
+            ax.plot([], [], mk + "-", ms=3.8, lw=1.1, color=col, label=lab)
         ax.axvline(0, color=INK2, lw=0.8)
         ax.set_title(title, loc="left")
         ax.set_xlabel("MSD (scale points)")
@@ -161,10 +165,10 @@ def e3_scatter(path: pathlib.Path) -> None:
             ("d_valence", "valence_baseline", "Pleasant–unpleasant (baseline)"))):
         for task in ("REC", "PRE", "CRED"):
             g = pts[pts.task == task]
-            for mode, mk in (("explicit", "o"), ("implicit", "s")):
+            for mode, word, mk in (("explicit", "named", "o"), ("implicit", "implied", "s")):
                 gg = g[g["mode"] == mode]
                 ax.scatter(gg[col], gg.nMSD, color=colors[task], marker=mk, s=22,
-                           edgecolor="white", linewidth=0.6, label=f"{task}, {mode}")
+                           edgecolor="white", linewidth=0.6, label=f"{task}, {word}")
         r = summ[key]
         rho = f"{r['rho']:+.2f}".replace("-", "−")
         ax.set_title(f"{title}: ρ = {rho}, p = {r['p_perm']:.2f}", loc="left")

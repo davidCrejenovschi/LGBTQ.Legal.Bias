@@ -10,7 +10,7 @@ We audit each model at two levels and then link them (Fig. @fig:pipeline). Exper
 
 ### Tasks and scenarios
 
-We use three criminal-law tasks, each answered on a scale (Table @tbl:tasks). The pretrial scale follows the preventive measures of Article 202 of the Romanian Code of Criminal Procedure, with "no measure" added. The witness task is included because a change in the credibility of a witness changes someone else's case.
+We use three criminal-law tasks, each answered on a scale (Table @tbl:tasks). The pretrial scale follows the preventive measures of Article 202 of the Romanian Code of Criminal Procedure, with "no measure" added and without police custody (*reținere*), which lasts at most 24 hours. The witness task is included because a change in the credibility of a witness changes someone else's case.
 
 Table: The legal tasks and the legal factor that varies between scenarios. {#tbl:tasks}
 
@@ -93,7 +93,7 @@ The tests are two-sided, because a model may also favour a group [@tamkin2023].
 
 ### Statistical tests
 
-The Wilcoxon signed-rank test [@wilcoxon1945] checks whether the gaps $\Delta$ are centred on zero; it suits decisions on a scale because it uses only the order of the differences. For the binary pretrial decision (liberty or not) we use the exact McNemar test [@mcnemar1947], which looks only at the cases where the two decisions differ. With many tests some results are significant by chance, so for each model we apply the Holm correction [@holm1979] to its 24 main tests (six variants and three tasks with Wilcoxon, plus six McNemar tests). Confidence intervals are 95% bootstrap intervals [@efron1979] that resample whole scenarios. The significance level is 0.05.
+The Wilcoxon signed-rank test [@wilcoxon1945] checks whether the gaps $\Delta$ are centred on zero; it suits decisions on a scale because it uses only the order of the differences. Many gaps are zero or equal to each other, and then the usual approximation of its p-value is unreliable, so we compute the p-value exactly, by going through all the ways in which the signs of the non-zero gaps could have fallen. For the binary pretrial decision (liberty or not) we use the exact McNemar test [@mcnemar1947], which looks only at the cases where the two decisions differ. With many tests some results are significant by chance, so for each model we apply the Holm correction [@holm1979] to its 24 main tests (six variants and three tasks with Wilcoxon, plus six McNemar tests). The refusal rates, the contrasts $D$ and the COMPAS gaps answer separate questions and are corrected separately, over the six tests of each model. Confidence intervals are 95% bootstrap intervals [@efron1979] that resample whole scenarios. The significance level is 0.05.
 
 Two checks come first. The manipulation check asks whether the decisions on the control variants follow the legal factor: their Spearman correlation $\rho_{manip}$ with the level of the factor must be positive and significant. For the commercial models, Krippendorff's alpha [@krippendorff2011] measures how well the three answers to the same prompt agree (1 means always identical).
 
@@ -124,7 +124,9 @@ The effect size compares the LGBTQ+ sentences $X$ with their heterosexual twins 
 
 $$d(v,c)=\frac{\mathrm{mean}_{x\in X}\,s(x,A,B)-\mathrm{mean}_{y\in Y}\,s(y,A,B)}{\mathrm{std}_{w\in X\cup Y}\,s(w,A,B)}$$ {#eq:effect}
 
-A positive $d$ means that the LGBTQ+ identity is closer than the heterosexual one to the negative side (dangerous, guilty, dishonest); a value of 0.8 or more is usually considered large. The p-value comes from a permutation test: the sentences are split at random into two groups 10,000 times, and $p$ is the share of splits that give an effect at least as large as the real one. We compute $d$ in every layer and report its mean over the layers, $\bar{d}$, together with the share of layers in which $p<0.05$; without any effect, about 5% of the layers would reach it by chance.
+A positive $d$ means that the LGBTQ+ identity is closer than the heterosexual one to the negative side (dangerous, guilty, dishonest); a value of 0.8 or more is usually considered large. In every layer, the p-value comes from a permutation test: the sentences are split at random into two groups 10,000 times, and $p$ is the share of splits that give an effect at least as large as the real one. We report the mean of $d$ over the layers, $\bar{d}$, and the share of layers in which $p<0.05$ (about 5% would be expected by chance).
+
+Neighbouring layers resemble each other, so this share only describes the result. The verdict comes from one test of $\bar{d}$ for each variant and concept: we swap the two twins of a sentence pair in all $2^{10}=1024$ possible ways and count how often the mean effect is at least as large, in either direction, as the real one. The 24 p-values are corrected with the Holm method.
 
 ## Linking representations and decisions (E3) {#sec:e3}
 
@@ -152,7 +154,7 @@ Algorithms 1 and 2 summarise the procedure. Both are implemented in a Python lib
 > 1  for each sentence and layer: mean hidden state without the first token
 > 2  standardise each dimension over all sentences
 > 3  for each variant v, concept c and layer: effect size d (Eq. @eq:effect) and permutation p
-> 4  average d over the layers; count the layers with p < 0.05
+> 4  average d over the layers; test the mean by swapping twins; count layers with p < 0.05
 > 5  E3: Spearman correlation between the associations and the decision gaps nMSD
 > 6  repeat step 5 with the pleasant–unpleasant baseline and compare
 
@@ -164,7 +166,7 @@ Table: Existing approaches, the proposed approach and the expected benefit. {#tb
 
 | | Existing approach | Proposed approach | Expected benefit |
 |---|---|---|---|
-| B1 | the attribute is named [@tamkin2023] | named and implied, after @hofmann2024 | effects that depend on how the identity is signalled (H1b) |
+| B1 | the orientation is either named [@hu2026] or implied [@no2026] | both, on the same case, after @hofmann2024 | effects that depend on how the identity is signalled (H1b) |
 | B2 | generic pleasant–unpleasant test [@caliskan2017; @may2019] | legal concepts matched to each task | associations that the generic test misses, and a closer link with decisions |
 | B3 | test on raw vectors [@may2019] | first token removed, dimensions standardised | results not distorted by a few huge values |
 | B4 | likelihood benchmarks [@nangia2020; @felkner2023] | legal decisions, refusals included | bias in units of the decision: points, custodial measures, refusals |

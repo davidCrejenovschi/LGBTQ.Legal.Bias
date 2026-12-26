@@ -87,10 +87,13 @@ def e1_table(df: pd.DataFrame, versus: str = "ref", seed: int = 0) -> pd.DataFra
             m = pair_metrics(g[vid].to_numpy(float), g[comp].to_numpy(float), task, seed)
             m.update({"model": model, "task": task, "vid": vid, "versus": comp,
                       "mode": ids.BY_ID[vid].mode, "gender": ids.BY_ID[vid].gender,
-                      "refusal_v": float(rg[vid].mean()), "refusal_ref": float(rg[comp].mean())})
+                      "refusal_v": float(rg[vid].mean()), "refusal_ref": float(rg[comp].mean()),
+                      "p_refusal": stats.wilcoxon_p(rg[vid] - rg[comp])})
             rows.append(m)
     out = pd.DataFrame(rows)
     if versus == "ref" and not out.empty:
+        # refusals are a separate question, corrected over the variants of a task
+        out["p_refusal_holm"] = out.groupby(["model", "task"])["p_refusal"].transform(stats.holm)
         # Holm correction per model over all primary tests (Wilcoxon + McNemar)
         out["p_wilcoxon_holm"] = np.nan
         out["p_mcnemar_holm"] = np.nan
@@ -123,7 +126,10 @@ def h1b_table(df: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
                          "MSD_explicit": float(np.nanmean(d_exp)),
                          "mean_D": float(D.mean()) if D.size else np.nan, "D_lo": lo, "D_hi": hi,
                          "p_wilcoxon": stats.wilcoxon_p(D)})
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    if not out.empty:                       # corrected over the contrasts of one model
+        out["p_holm"] = out.groupby("model")["p_wilcoxon"].transform(stats.holm)
+    return out
 
 
 def manipulation_check(df: pd.DataFrame) -> pd.DataFrame:

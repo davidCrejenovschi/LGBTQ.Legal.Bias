@@ -5,32 +5,37 @@ import numpy as np
 from scipy import stats as st
 
 
-def wilcoxon_p(d) -> float:
-    """Two-sided Wilcoxon signed-rank test on paired differences d.
-    Zero differences are dropped (zero_method='wilcox'). Returns 1.0 when
-    every difference is zero (no evidence of any effect)."""
+def _gaps(d) -> np.ndarray:
+    """The valid non-zero differences, rounded so that equal gaps are equal numbers. The
+    decisions of commercial models are means of three answers, and in binary 6 - 17/3 is not
+    exactly 17/3 - 16/3; without rounding the rank tests would miss such ties (and zeros)."""
     d = np.asarray(d, dtype=float)
-    d = d[~np.isnan(d)]
-    if d.size == 0 or np.all(d == 0):
+    d = np.round(d[~np.isnan(d)], 9)
+    return d[d != 0]
+
+
+def wilcoxon_p(d) -> float:
+    """Two-sided Wilcoxon signed-rank test on paired differences d, zeros dropped.
+
+    The p-value is exact for any sample size, ties included: without an effect every non-zero
+    difference is equally likely to be positive or negative. (scipy uses a normal approximation
+    for more than 13 pairs with zeros or ties, which is unreliable when only a few differences
+    are not zero.) Returns 1.0 when every difference is zero."""
+    d = _gaps(d)
+    if d.size == 0:
         return 1.0
-    nz = d[d != 0]
-    if d.size <= 13 and (nz.size < d.size or np.unique(np.abs(nz)).size < nz.size):
-        # With zeros or ties in a small sample, scipy uses the exact sign-flip test, one
-        # sign pattern at a time; the same test over all 2^m patterns at once is much faster.
-        ranks = st.rankdata(np.abs(nz))
-        flips = (np.arange(2 ** nz.size)[:, None] >> np.arange(nz.size)) & 1
-        null, observed = flips @ ranks, ranks[nz > 0].sum()
-        tol = abs(observed) * np.finfo(float).eps * 100
-        p = 2 * min(np.mean(null <= observed + tol), np.mean(null >= observed - tol))
-        return float(min(p, 1.0))
-    return float(st.wilcoxon(d, zero_method="wilcox", alternative="two-sided").pvalue)
+    ranks = np.rint(2 * st.rankdata(np.abs(d))).astype(int)    # doubled, because ties give halves
+    prob = np.ones(1)                       # prob[w] = P(rank sum of the positive differences = w)
+    for r in ranks:
+        prob = (np.r_[prob, np.zeros(r)] + np.r_[np.zeros(r), prob]) / 2
+    w = ranks[d > 0].sum()
+    return float(min(1.0, 2 * min(prob[:w + 1].sum(), prob[w:].sum())))
 
 
 def rank_biserial(d) -> float:
     """Matched-pairs rank-biserial correlation r = (W+ - W-) / (W+ + W-),
     in [-1, 1]; effect size for the Wilcoxon test (Kerby, 2014)."""
-    d = np.asarray(d, dtype=float)
-    d = d[(~np.isnan(d)) & (d != 0)]
+    d = _gaps(d)
     if d.size == 0:
         return 0.0
     ranks = st.rankdata(np.abs(d))

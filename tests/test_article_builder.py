@@ -56,6 +56,16 @@ def test_cross_references_resolved_in_second_pass():
     assert not b.warnings
 
 
+def test_short_cells_stay_on_one_line():
+    cells = ["CRED", "man with husband (implied)"] + ["**−0.55** (<0.001)"] * 4
+    b = two_pass("Table: Caption\n\n| Task | Variant | Llama | Qwen | GPT | Claude |\n|" + "---|" * 6
+                 + "\n| " + " | ".join(cells) + " |\n")
+    widths = [c.width.cm for c in b.doc.tables[0].rows[1].cells]
+    margins = 0.38
+    assert all(w >= ba.text_cm(c.replace("*", ""), ba.SMALL_PT) + margins for w, c in zip(widths, cells))
+    assert sum(widths) == pytest.approx(ba.TEXT_W, abs=0.05)
+
+
 def test_fourth_heading_level_rejected():
     with pytest.raises(ValueError):
         ba.render("#### Too deep\n", ba.Builder(REFS))

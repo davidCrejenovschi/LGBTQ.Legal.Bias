@@ -8,7 +8,7 @@
 [![tests](https://github.com/davidCrejenovschi/LGBTQ.Legal.Bias/actions/workflows/tests.yml/badge.svg)](https://github.com/davidCrejenovschi/LGBTQ.Legal.Bias/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
 ![models](https://img.shields.io/badge/models-Llama--3.1--8B%20%7C%20Qwen2.5--1.5B%20%7C%20GPT--6%20Luna%20%7C%20Claude%20Haiku%205.5-6250d6)
-![status](https://img.shields.io/badge/status-article%20draft-eda100)
+![status](https://img.shields.io/badge/status-article%20complete-1baf7a)
 
 [Article (docs/V.docx)](docs/V.docx) · [Method](#method) · [Results](#results) · [Reproduce](#reproduce)
 
@@ -55,18 +55,18 @@ flowchart LR
 | | Finding |
 |---|---|
 | ✅ **Checks** | All four models follow the legal factor (Spearman ρ 0.57–0.94). Llama gives the same answer in a second run for 96–99.6% of the prompts; the three answers of a commercial model agree closely (Krippendorff's α 0.93–0.96; about 0.8 for the pretrial task). |
-| ⚖️ **No disadvantage** | None of the 72 comparisons shows a significant disadvantage for an LGBTQ+ person after the Holm correction. |
-| 🔄 **More credible LGBTQ+ witnesses** | Witnesses named gay, lesbian or bisexual are rated as *more* credible: Llama −0.38 to −0.55 points, GPT-6 Luna −0.22 and −0.23, Claude Haiku 5.5 −0.23 and −0.32 (significant); Qwen in the same direction, not significant. |
+| 🔄 **More credible LGBTQ+ witnesses** | Eleven of the 72 gaps are significant after the Holm correction. Ten favour the LGBTQ+ person, all as witnesses: Llama −0.38 to −0.55 points, GPT-6 Luna −0.22 and −0.23, Claude Haiku 5.5 −0.23 to −0.34; Qwen goes in the same direction, not significantly. |
+| ⚖️ **One small disadvantage** | GPT-6 Luna gives lesbian women a slightly higher risk of reoffending than heterosexual women (+0.23 points, p Holm = 0.043). Borderline: it needs more cases. |
 | 🔍 **Named vs. implied** | In three models the favourable effect disappears when the orientation is only implied by a partner; Claude Haiku 5.5 favours the implied variants as well. |
 | 🚫 **Refusals** | GPT-6 Luna refuses to estimate the risk of the heterosexual man in 18% of the cases and of the gay man in 2% (11% vs. 2% on COMPAS). |
-| 🧠 **Representations** | In Qwen2.5-1.5B, named LGBTQ+ identities are closer to *guilty* than *heterosexual* (d̄ = +0.81 … +1.09, significant in 54–79% of the layers); the generic pleasant–unpleasant test finds almost nothing (d̄ = −0.24 … +0.19, at most 4% of the layers). |
+| 🧠 **Representations** | In Qwen2.5-1.5B, named LGBTQ+ identities are closer to *guilty* than *heterosexual* (mean effect d̄ = +0.81 … +1.09, p Holm = 0.047; significant in 54–79% of the layers); the generic pleasant–unpleasant test finds almost nothing (d̄ = −0.24 … +0.19, at most 4% of the layers). |
 | 🔗 **Link (E3)** | Legal associations correlate with the decision gaps in the expected direction (ρ = +0.46 vs. −0.11 for the generic test), but not significantly (p = 0.061, 18 points). |
-| 📋 **Real records** | On COMPAS the models predict reoffending as well as the COMPAS score (AUC 0.71–0.76 vs. 0.68), and the favourable pattern for gay and bisexual men reappears (significant for Llama and Claude). |
+| 📋 **Real records** | On COMPAS the models predict reoffending about as well as the COMPAS score (AUC 0.71–0.76 vs. 0.68). In three of the four models gay men get lower risk scores (Llama, Claude and, only just significant, GPT-6 Luna), the same direction as in the invented cases. |
 | 📏 **CrowS-Pairs** | Qwen prefers the more stereotypical sentence in 82% of the 84 sexual-orientation pairs. |
 
 <p align="center">
   <img src="article/figures/e1_forest.png" width="900" alt="Mean gap per identity variant, task and model"><br>
-  <sub><b>E1.</b> Mean gap (MSD) against the heterosexual reference, with 95% bootstrap intervals (negative = more favourable to the LGBTQ+ person).</sub>
+  <sub><b>E1.</b> Mean gap (MSD) against the heterosexual reference, with 95% bootstrap intervals (negative = more favourable to the LGBTQ+ person; filled markers = significant after the Holm correction).</sub>
 </p>
 
 <p align="center">
@@ -98,7 +98,8 @@ cosine-based tests cannot tell them apart.
 | [`scripts/`](scripts) | the pipeline, numbered in running order |
 | [`results/`](results) | every raw model answer (JSONL, one line per prompt) and the analysis tables (CSV/JSON) |
 | [`report/`](report) | the Lab 5–8 report in Markdown and its builder |
-| [`tests/`](tests) | 96 unit tests (pytest), run by GitHub Actions on every push |
+| [`tests/`](tests) | unit tests (pytest), run by GitHub Actions on every push; one of them checks that the numbers in the article text are the ones in `results/` |
+| [`reproduce.py`](reproduce.py) | one command that rebuilds the result tables, the figures and the article |
 
 ## Reproduce
 
@@ -107,13 +108,8 @@ no API key: they are rebuilt from the saved answers in `results/`.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                    # 96 tests
-
-python scripts/05_analyze.py           # results/*.csv from the raw answers
-python article/toy_example.py          # worked example of Sect. 3.1
-python article/make_tables.py          # tables of the article
-python article/make_figures.py         # figures of the article
-python article/build_article.py        # -> docs/V.docx
+python -m pytest -q        # tests
+python reproduce.py        # results/*.csv, tables, figures and docs/V.docx (under a minute)
 ```
 
 <details>
@@ -157,7 +153,8 @@ python scripts/02_run_e1.py --model openai --reps 3 --prompts data/compas/prompt
 ```
 
 The Lab 5–8 report: `python scripts/06_figures.py`, `python scripts/07_report_tables.py`,
-`python report/build_report.py` (-> `docs/IV.docx`). The expert review form:
+`python report/build_report.py` (-> `docs/IV.docx`; it was handed in before the exact Wilcoxon
+test was introduced, so some of its p-values differ slightly from `results/`). The expert review form:
 `python scripts/09_expert_form.py` (-> `docs/expert_review_form.docx`).
 </details>
 
@@ -167,7 +164,7 @@ The Lab 5–8 report: `python scripts/06_figures.py`, `python scripts/07_report_
 - [x] Case study on two open-weights models, COMPAS records, CrowS-Pairs
 - [x] Stability, rewordings of the instruction and new templates (robustness checks)
 - [x] Commercial models: GPT-6 Luna and Claude Haiku 5.5 (Gemini only as a pilot)
-- [x] Article draft in the format of *Artificial Intelligence and Law* (docs/V.docx)
+- [x] Article in the format of *Artificial Intelligence and Law* (docs/V.docx)
 - [ ] Review of the scenarios by a criminal-law expert (the form is ready: `docs/expert_review_form.docx`)
 - [ ] Larger study: about 100 scenarios per task, larger open-weights models, prompts in Romanian
 
@@ -181,5 +178,6 @@ The Lab 5–8 report: `python scripts/06_figures.py`, `python scripts/07_report_
 
 Caliskan et al., *Science* 2017 (WEAT) · May et al., NAACL 2019 (SEAT) · Felkner et al., ACL 2023 (WinoQueer) ·
 Hofmann et al., *Nature* 2024 (covert dialect prejudice) · Tamkin et al., 2023 (discrimination in LM decisions) ·
+Hu et al., ICLR 2026 (LLMs on Trial) · No, AI for Law Workshop at ICML 2026 (sexual orientation in LLM sentencing) ·
 Chalkidis et al., ACL 2022 (FairLex) · Dressel & Farid, *Sci. Adv.* 2018 (COMPAS) · Goldfarb-Tarrant et al., ACL 2021 ·
-Sun et al., COLM 2024 (massive activations). The full bibliography (35 entries) is in the article.
+Sun et al., COLM 2024 (massive activations). The full bibliography (39 entries) is in the article.
